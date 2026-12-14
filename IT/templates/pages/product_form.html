@@ -1,0 +1,42 @@
+{% extends "pages/base.html" %}
+{% block title %}{% if is_edit %}Edit Product{% else %}Create Product{% endif %}{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold">
+    {% if is_edit %}Edit Product ({{ product.product_id }}){% else %}Create Product{% endif %}
+  </h1>
+  <a href="{% url 'inventory:product_list' %}"
+     class="inline-block rounded bg-gray-200 px-4 py-2 text-xs font-medium uppercase text-gray-800 hover:bg-gray-300">
+    Back to Products
+  </a>
+</div>
+
+<div id="product-form-wrapper">
+  {% include "partials/product_form_partial.html" %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function addPropertyRow() {
+    const container = document.getElementById("property-rows");
+    const firstRow = container.querySelector(".property-row");
+    const clone = firstRow.cloneNode(true);
+    clone.querySelectorAll("input").forEach((input) => {
+      input.value = "";
+    });
+    container.appendChild(clone);
+  }
+
+  function removePropertyRow(btn) {
+    const container = document.getElementById("property-rows");
+    const rows = container.querySelectorAll(".property-row");
+    if (rows.length > 1) {
+      btn.closest(".property-row").remove();
+    } else {
+      rows[0].querySelectorAll("input").forEach((input) => (input.value = ""));
+    }
+  }
+</script>
+{% endblock %}

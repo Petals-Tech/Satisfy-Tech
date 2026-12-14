@@ -1,0 +1,58 @@
+{% regroup rows by txn_date as date_groups %}
+
+<table class="min-w-full text-left text-sm">
+  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
+    <tr>
+      <th class="py-3 px-4">Date</th>
+      <th class="py-3 px-4">Product</th>
+      <th class="py-3 px-4 text-right">Purchase Qty</th>
+      <th class="py-3 px-4 text-right">Sales Qty</th>
+      <th class="py-3 px-4 text-right">In-Transfer Qty</th>
+      <th class="py-3 px-4 text-right">Out-Transfer Qty</th>
+      <th class="py-3 px-4 text-right">Return Qty</th>
+    </tr>
+  </thead>
+  <tbody class="divide-y">
+    {% for grp in date_groups %}
+      <tr class="bg-slate-100/80">
+        <td colspan="7" class="py-2 px-4 text-xs font-bold uppercase tracking-wide">
+          {{ grp.grouper|date:"d/m/Y" }} ({{ grp.list|length }} product{{ grp.list|length|pluralize }})
+        </td>
+      </tr>
+      {% for r in grp.list %}
+        <tr class="hover:bg-slate-50/50">
+          <td class="py-2.5 px-4 text-xs font-medium whitespace-nowrap">
+            {{ r.txn_date|date:"d/m/Y" }}
+          </td>
+          <td class="py-2.5 px-4">
+            <span class="font-mono text-xs text-slate-500 mr-1.5">{{ r.product__product_id }}</span>
+            <span class="font-medium">{{ r.product__product_name }}</span>
+          </td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ r.purchase_qty }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ r.sales_qty }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ r.in_transfer_qty }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ r.out_transfer_qty }}</td>
+          <td class="py-2.5 px-4 text-right font-semibold">{{ r.return_qty }}</td>
+        </tr>
+      {% endfor %}
+    {% empty %}
+      <tr>
+        <td colspan="7" class="py-8 text-center text-gray-500">
+          No inventory transactions found for the selected filters.
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+  {% if rows %}
+    <tfoot class="border-t-2 bg-gray-50 text-xs font-bold">
+      <tr>
+        <td colspan="2" class="py-3 px-4 uppercase">Total</td>
+        <td class="py-3 px-4 text-right">{{ totals.purchase_qty }}</td>
+        <td class="py-3 px-4 text-right">{{ totals.sales_qty }}</td>
+        <td class="py-3 px-4 text-right">{{ totals.in_transfer_qty }}</td>
+        <td class="py-3 px-4 text-right">{{ totals.out_transfer_qty }}</td>
+        <td class="py-3 px-4 text-right">{{ totals.return_qty }}</td>
+      </tr>
+    </tfoot>
+  {% endif %}
+</table>

@@ -1,0 +1,30 @@
+<div id="unit-price-wrapper">
+  <label for="id_unit_price" class="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
+    Unit Price
+    {% if is_sales %}
+      <span class="text-blue-600 dark:text-blue-400 font-normal">(Auto-filled from SCD2 — All Stores)</span>
+    {% endif %}
+  </label>
+
+  {% if is_sales %}
+    <input
+      type="number"
+      step="0.01"
+      name="unit_price"
+      id="id_unit_price"
+      value="{{ price|floatformat:2 }}"
+      readonly
+      tabindex="-1"
+      class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-slate-100 cursor-not-allowed opacity-85 focus:outline-none"
+    />
+  {% else %}
+    <input
+      type="number"
+      step="0.01"
+      name="unit_price"
+      id="id_unit_price"
+      value="{{ price|floatformat:2 }}"
+      class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
+    />
+  {% endif %}
+</div>

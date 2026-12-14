@@ -1,0 +1,129 @@
+{% extends "pages/base.html" %}
+
+{% block title %}Inventory Movement — Satisfy Global Enterprises{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+        Inventory Movement
+      </h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        Product movement across stores &bull; Balance = (BBF + Purchase + Return + In-Transfer) &minus; (Sales + Out-Transfer) &bull; Start Date (Fixed): <strong>{{ start_date_display }}</strong>
+      </p>
+    </div>
+
+    <form
+      id="movementFilterForm"
+      method="get"
+      action="{% url 'inventory:inventory_movement' %}"
+      hx-get="{% url 'inventory:inventory_movement' %}"
+      hx-target="#inventoryMovementTableWrapper"
+      hx-swap="outerHTML"
+      hx-trigger="change, keyup delay:300ms from:#movementSearchInput"
+      class="flex flex-wrap items-center gap-2.5"
+    >
+      <select
+        name="store"
+        aria-label="Filter by store"
+        class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-blue-600 focus:outline-none"
+      >
+        <option value="">All Stores</option>
+        {% for s in stores %}
+          <option value="{{ s.pk }}" {% if selected_store|stringformat:"s" == s.pk|stringformat:"s" %}selected{% endif %}>
+            {{ s.store }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <input
+        id="movementSearchInput"
+        type="text"
+        name="q"
+        value="{{ q }}"
+        placeholder="Search product code or name..."
+        class="w-56 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
+      />
+
+      <div class="flex items-center gap-1.5">
+        <label for="movementStartDate" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          From:
+        </label>
+        <input
+          id="movementStartDate"
+          type="date"
+          name="start_date"
+          value="{{ start_date }}"
+          readonly
+          tabindex="-1"
+          title="Start date is fixed to the business starting date"
+          aria-label="Start date (fixed)"
+          class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400 cursor-not-allowed focus:outline-none"
+        />
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <label for="movementEndDate" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          To:
+        </label>
+        <input
+          id="movementEndDate"
+          type="date"
+          name="end_date"
+          value="{{ end_date }}"
+          min="{{ start_date }}"
+          aria-label="End date"
+          class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
+        />
+      </div>
+
+      <a
+        href="{% url 'inventory:inventory_movement' %}"
+        class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+      >
+        Reset
+      </a>
+    </form>
+  </div>
+
+  {% include "partials/inventory_movement_table.html" %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const fixedStartDate = "{{ start_date }}";
+    const defaultEndDate = "{{ today_date }}";
+    const startInput = document.getElementById("movementStartDate");
+    const endInput = document.getElementById("movementEndDate");
+
+    function enforceStartAndEndDates() {
+      if (startInput) {
+        startInput.value = fixedStartDate;
+        startInput.readOnly = true;
+      }
+      if (endInput) {
+        if (!endInput.value) {
+          endInput.value = defaultEndDate;
+        }
+        if (fixedStartDate) {
+          endInput.min = fixedStartDate;
+          if (endInput.value < fixedStartDate) {
+            endInput.value = fixedStartDate;
+          }
+        }
+      }
+    }
+
+    endInput?.addEventListener("change", enforceStartAndEndDates);
+    document.body.addEventListener("htmx:afterSwap", function (evt) {
+      if (evt.target && evt.target.id === "inventoryMovementTableWrapper") {
+        enforceStartAndEndDates();
+      }
+    });
+    enforceStartAndEndDates();
+  })();
+</script>
+{% endblock %}

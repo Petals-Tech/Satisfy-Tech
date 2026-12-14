@@ -1,0 +1,833 @@
+from decimal import Decimal, ROUND_HALF_UP
+from collections import defaultdict
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import F, IntegerField, Q, Sum, Value
+from django.db.models.functions import Coalesce, TruncDate
+from django.utils import timezone
+from .utils import parse_date_range
+
+from .models import *
+from access.models import *
+from .utils import *
+
+
+def allocate_next_product_id(category: ProductCategory) -> str:
+    """
+    Atomically increments `ProductSequence` for `category`'s 3-letter prefix
+    and returns `<PREFIX>-<3_DIGIT_SEQ>` (e.g., `ELE-001`).
+    """
+    prefix = category_prefix(category.category)
+    with transaction.atomic():
+        seq_row, _ = ProductSequence.objects.select_for_update().get_or_create(
+            prefix=prefix,
+            defaults={"last_number": 0},
+        )
+        ProductSequence.objects.filter(pk=seq_row.pk).update(last_number=F("last_number") + 1)
+        seq_row.refresh_from_db(fields=["last_number"])
+        return f"{prefix}-{seq_row.last_number:03d}"
+
+
+def allocate_next_transaction_id() -> str:
+    """
+    Atomically increments `TransactionSequence` and returns `Txn<7_DIGIT_SEQ>`
+    (e.g., `Txn0000001`).
+    """
+    with transaction.atomic():
+        seq_row, _ = TransactionSequence.objects.select_for_update().get_or_create(
+            key="INVENTORY_TXN",
+            defaults={"last_number": 0},
+        )
+        TransactionSequence.objects.filter(pk=seq_row.pk).update(last_number=F("last_number") + 1)
+        seq_row.refresh_from_db(fields=["last_number"])
+        return f"Txn{seq_row.last_number:07d}"
+
+
+def apply_transaction_to_store_balance(txn: InventoryTransaction, reverse: bool = False) -> InventoryStore:
+    """
+    Atomically updates `InventoryStore.balance` for `(txn.product, txn.product_store)`.
+    Prevents negative stock on outflows (`Sales`, `out-transfer`).
+    """
+    delta = compute_signed_delta(txn.transaction_type, txn.quantity, reverse=reverse)
+
+    with transaction.atomic():
+        stock_row, _ = InventoryStore.objects.select_for_update().get_or_create(
+            product=txn.product,
+            product_store=txn.product_store,
+            defaults={"balance": 0},
+        )
+        new_balance = stock_row.balance + delta
+        if new_balance < 0 and delta < 0:
+            raise ValidationError(
+                f"Insufficient stock at {txn.product_store.store} for {txn.product.product_name} "
+                f"(available: {stock_row.balance}, requested outflow: {abs(delta)})."
+            )
+
+        InventoryStore.objects.filter(pk=stock_row.pk).update(
+            balance=F("balance") + delta,
+            updated_at=timezone.now(),
+        )
+        stock_row.refresh_from_db(fields=["balance", "updated_at"])
+        return stock_row
+
+
+def save_product_with_details(
+    *,
+    category: ProductCategory,
+    product_name: str,
+    product_description: str | None = None,
+    unit_price: Decimal = Decimal("0.00"),
+    user=None,
+    product: Product | None = None,
+    properties: list[tuple[str, str]] | None = None,
+    image_files: list | None = None,
+) -> Product:
+    """
+    Creates or updates a `Product`, bulk-saves `ProductProperty` rows, and attaches
+    up to `MAX_IMAGES_PER_PRODUCT` `ProductImage` rows in a single atomic transaction.
+    """
+    is_edit = product is not None
+    image_files = list(image_files or [])
+    properties = list(properties or [])
+
+    existing_images = product.images.count() if is_edit else 0
+    if existing_images + len(image_files) > ProductImage.MAX_IMAGES_PER_PRODUCT:
+        raise ValidationError(
+            f"Maximum of {ProductImage.MAX_IMAGES_PER_PRODUCT} images allowed per product."
+        )
+
+    with transaction.atomic():
+        if not is_edit:
+            product = Product(
+                category=category,
+                product_name=product_name,
+                product_description=product_description,
+                unit_price=unit_price,
+                created_by=user,
+            )
+        else:
+            product.category = category
+            product.product_name = product_name
+            product.product_description = product_description
+            product.unit_price = unit_price
+
+        product.save()
+
+        if is_edit:
+            product.properties.all().delete()
+
+        prop_objs = [
+            ProductProperty(
+                product=product,
+                property_name=name.strip(),
+                property_value=val.strip(),
+                order=idx,
+            )
+            for idx, (name, val) in enumerate(properties)
+            if name and name.strip() and val and val.strip()
+        ]
+        if prop_objs:
+            ProductProperty.objects.bulk_create(prop_objs)
+
+        for img_file in image_files[: ProductImage.MAX_IMAGES_PER_PRODUCT]:
+            ProductImage.objects.create(product=product, image=img_file)
+
+    return product
+
+
+def record_inventory_transaction(
+    *,
+    product: Product,
+    transaction_type: str,
+    quantity: int,
+    user=None,
+    requested_store: Store | None = None,
+    unit_price: Decimal | None = None,
+    reference: str | None = None,
+    notes: str | None = None,
+    transaction_date=None,
+) -> InventoryTransaction:
+    """
+    Resolves the target store from `user` (unless authorized to switch),
+    auto-fills `SellingPriceSCD2` unit price across all stores for `Sales`,
+    generates `Txn0000001`, and atomically updates `InventoryStore`.
+    """
+    target_store = resolve_user_store(user, requested_store)
+    txn_dt = transaction_date or timezone.now()
+
+    if transaction_type == InventoryTransaction.TXN_SALES:
+        final_price = get_active_selling_price(
+            product=product,
+            store=target_store,
+            at_time=txn_dt,
+            current_only=txn_dt is None,
+        )
+    else:
+        final_price = unit_price if unit_price is not None else product.unit_price
+
+    with transaction.atomic():
+        txn = InventoryTransaction(
+            product=product,
+            product_store=target_store,
+            transaction_type=transaction_type,
+            quantity=quantity,
+            unit_price=final_price,
+            reference=reference,
+            notes=notes,
+            transaction_date=txn_dt,
+            created_by=user,
+        )
+        txn.save()
+        return txn
+
+
+def set_selling_price_scd2(
+    *,
+    product: Product,
+    product_selling_price: Decimal,
+    user=None,
+    requested_store: Store | None = None,
+    valid_from=None,
+) -> SellingPriceSCD2:
+    """
+    Creates a new active current `SellingPriceSCD2` record for `product` across
+    all stores and closes any prior current price for `product` using `valid_from`.
+    """
+    effective_from = valid_from or timezone.now()
+    #store_ref = requested_store or getattr(user, "store", None)
+
+    with transaction.atomic():
+        record = SellingPriceSCD2(
+            #store=store_ref,
+            product=product,
+            product_selling_price=product_selling_price,
+            valid_from=effective_from,
+            is_current=True,
+            is_active=True,
+            created_by=user,
+            approved_by=user,
+            approved_date=effective_from,
+        )
+        record.full_clean()
+        record.save()
+        return 
+
+def set_cost_price_scd2(
+    *,
+    product: Product,
+    product_cost_price: Decimal,
+    user=None,
+    requested_store: Store | None = None,
+    valid_from=None,
+) -> CostPriceSCD2:
+    """
+    Creates a new active current `CostPriceSCD2` record for `product` across
+    all stores and closes any prior current cost price for `product` using `valid_from`.
+    """
+    effective_from = valid_from or timezone.now()
+
+    with transaction.atomic():
+        record = CostPriceSCD2(
+            product=product,
+            product_cost_price=product_cost_price,
+            valid_from=effective_from,
+            is_current=True,
+            is_active=True,
+            created_by=user,
+            approved_by=user,
+            approved_date=effective_from,
+        )
+        record.full_clean()
+        record.save()
+        return record
+
+
+def _to_txn_qty(quantity: Decimal) -> int:
+    q = Decimal(str(quantity))
+    if q <= 0:
+        raise ValidationError("Quantity must be greater than zero.")
+    return int(q.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+@transaction.atomic
+def create_customer_invoice(
+    *,
+    store: Store,
+    customer_name: str,
+    lines_data: list[dict],
+    user=None,
+    customer_phone: str = "",
+    customer_email: str = "",
+    invoice_date=None,
+    notes: str = "",
+) -> Invoice:
+    """
+    Validates store stock balance (> 0 and sufficient for requested quantity),
+    creates an Invoice and its InvoiceLines, resolves each line's unit_price
+    from SellingPriceSCD2 and cost_price from CostPriceSCD2, applies line
+    discount, and records a 'Sales' InventoryTransaction for `(product, store)`.
+    """
+    if not store:
+        raise ValidationError("Fulfilling store is required.")
+    if not lines_data:
+        raise ValidationError("At least one invoice line item is required.")
+
+    requested_by_product = defaultdict(Decimal)
+    for item in lines_data:
+        product = item["product"]
+        raw_qty = Decimal(str(item["quantity"]))
+        discount = Decimal(str(item.get("discount") or Decimal("0.00")))
+        if raw_qty <= 0:
+            raise ValidationError(f"Quantity for {product} must be greater than zero.")
+        if discount < 0:
+            raise ValidationError(f"Discount for {product} cannot be negative.")
+        requested_by_product[product.pk] += raw_qty
+
+    for item in lines_data:
+        product = item["product"]
+        available_qty = get_store_product_balance(store, product)
+        total_req_qty = requested_by_product[product.pk]
+        if available_qty <= 0:
+            raise ValidationError(
+                f"{product.product_name} has no available balance in {store.store}."
+            )
+        if total_req_qty > available_qty:
+            raise ValidationError(
+                f"Insufficient stock for {product.product_name} in {store.store}: "
+                f"requested {total_req_qty}, available {available_qty}."
+            )
+
+    effective_date = invoice_date or timezone.now()
+    creator = user if getattr(user, "is_authenticated", False) else None
+
+    invoice = Invoice.objects.create(
+        invoice_number=generate_invoice_number(),
+        store=store,
+        customer_name=(customer_name or "").strip(),
+        customer_phone=(customer_phone or "").strip(),
+        customer_email=(customer_email or "").strip(),
+        invoice_date=effective_date,
+        status=Invoice.STATUS_ISSUED,
+        notes=(notes or "").strip(),
+        created_by=creator,
+    )
+
+    for item in lines_data:
+        product = item["product"]
+        raw_qty = Decimal(str(item["quantity"]))
+        discount = Decimal(str(item.get("discount") or Decimal("0.00")))
+        txn_qty = _to_txn_qty(raw_qty)
+
+        unit_price = get_active_selling_price(
+            product=product,
+            store=store,
+            at_time=effective_date,
+            current_only=invoice_date is None,
+        )
+        cost_price = get_active_cost_price(
+            product=product,
+            store=store,
+            at_time=effective_date,
+            current_only=invoice_date is None,
+        )
+
+        gross_amount = raw_qty * unit_price
+        if discount > gross_amount:
+            raise ValidationError(
+                f"Discount ({discount}) for {product.product_name} cannot exceed line total ({gross_amount})."
+            )
+
+        inv_txn = InventoryTransaction(
+            product=product,
+            product_store=store,
+            transaction_type=InventoryTransaction.TXN_SALES,
+            quantity=txn_qty,
+            unit_price=unit_price,
+            reference=invoice.invoice_number,
+            notes=f"Customer Invoice {invoice.invoice_number} — {invoice.customer_name}",
+            transaction_date=effective_date,
+            created_by=creator,
+        )
+        inv_txn.save()
+
+        InvoiceLine.objects.create(
+            invoice=invoice,
+            product=product,
+            quantity=raw_qty,
+            unit_price=unit_price,
+            cost_price=cost_price,
+            discount=discount,
+            inventory_transaction=inv_txn,
+        )
+
+    return invoice
+
+
+@transaction.atomic
+def delete_customer_invoice(invoice: Invoice) -> None:
+    """
+    Deletes an Invoice, removes its linked InventoryTransaction records, and
+    recalculates affected InventoryStore balances for `(product, store)`.
+    """
+    affected_pairs = set()
+
+    for line in invoice.lines.select_related("product", "inventory_transaction").all():
+        affected_pairs.add((line.product_id, invoice.store_id))
+        if line.inventory_transaction_id:
+            line.inventory_transaction.delete()
+
+    invoice.delete()
+
+    for product_id, store_id in affected_pairs:
+        inv_store = InventoryStore.objects.filter(
+            product_id=product_id,
+            product_store_id=store_id,
+        ).first()
+        if inv_store:
+            inv_store.recalculate_from_history()
+
+def _base_filtered_transactions(
+    *,
+    store_id: str = "",
+    product_query: str = "",
+    start_date: str = "",
+    end_date: str = "",
+):
+    start_dt, end_dt, clean_start, clean_end = parse_date_range(start_date, end_date)
+
+    qs = InventoryTransaction.objects.select_related(
+        "product",
+        "product__category",
+        "product_store",
+    ).annotate(
+        txn_date=TruncDate("transaction_date"),
+    )
+
+    if store_id:
+        qs = qs.filter(product_store_id=store_id)
+
+    if product_query:
+        q_clean = product_query.strip()
+        qs = qs.filter(
+            Q(product__product_name__icontains=q_clean)
+            | Q(product__product_id__icontains=q_clean)
+        )
+
+    if start_dt:
+        qs = qs.filter(transaction_date__gte=start_dt)
+    if end_dt:
+        qs = qs.filter(transaction_date__lte=end_dt)
+
+    return qs, clean_start, clean_end
+
+
+def get_daily_inventory_summary(
+    *,
+    store_id: str = "",
+    product_query: str = "",
+    start_date: str = "",
+    end_date: str = "",
+):
+    """
+    Returns rows grouped by Date (primary) then Product (secondary) across
+    all matching stores:
+      date, product_id, product_code, product_name, category_name,
+      purchase_qty, sales_qty, in_transfer_qty, out_transfer_qty, return_qty
+    """
+    qs, clean_start, clean_end = _base_filtered_transactions(
+        store_id=store_id,
+        product_query=product_query,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    zero_int = Value(0, output_field=IntegerField())
+
+    rows = list(
+        qs.values(
+            "txn_date",
+            "product_id",
+            "product__product_id",
+            "product__product_name",
+            "product__category__category",
+        )
+        .annotate(
+            purchase_qty=Coalesce(
+                Sum("quantity", filter=Q(transaction_type__iexact="purchase")),
+                zero_int,
+            ),
+            sales_qty=Coalesce(
+                Sum("quantity", filter=Q(transaction_type__iexact="sales")),
+                zero_int,
+            ),
+            in_transfer_qty=Coalesce(
+                Sum(
+                    "quantity",
+                    filter=Q(transaction_type__iexact="in_transfer")
+                    | Q(transaction_type__iexact="in-transfer")
+                    | Q(transaction_type__iexact="in transfer"),
+                ),
+                zero_int,
+            ),
+            out_transfer_qty=Coalesce(
+                Sum(
+                    "quantity",
+                    filter=Q(transaction_type__iexact="out_transfer")
+                    | Q(transaction_type__iexact="out-transfer")
+                    | Q(transaction_type__iexact="out transfer"),
+                ),
+                zero_int,
+            ),
+            return_qty=Coalesce(
+                Sum("quantity", filter=Q(transaction_type__iexact="return")),
+                zero_int,
+            ),
+        )
+        .order_by("-txn_date", "product__product_name", "product__product_id")
+    )
+
+    totals = {
+        "purchase_qty": sum(r["purchase_qty"] or 0 for r in rows),
+        "sales_qty": sum(r["sales_qty"] or 0 for r in rows),
+        "in_transfer_qty": sum(r["in_transfer_qty"] or 0 for r in rows),
+        "out_transfer_qty": sum(r["out_transfer_qty"] or 0 for r in rows),
+        "return_qty": sum(r["return_qty"] or 0 for r in rows),
+    }
+
+    return {
+        "rows": rows,
+        "totals": totals,
+        "clean_start": clean_start,
+        "clean_end": clean_end,
+    }
+
+
+def get_daily_sales_summary(
+    *,
+    store_id: str = "",
+    product_query: str = "",
+    start_date: str = "",
+    end_date: str = "",
+):
+    """
+    Returns daily sales rows grouped by Date (primary) then Product (secondary)
+    across all matching stores:
+      txn_date, product_id, product_code, product_name, category_name,
+      sales_qty, sales_amount
+    """
+    qs, clean_start, clean_end = _base_filtered_transactions(
+        store_id=store_id,
+        product_query=product_query,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    sales_qs = qs.filter(transaction_type__iexact="sales").annotate(
+        line_amount=F("quantity") * F("unit_price"),
+    )
+
+    rows = list(
+        sales_qs.values(
+            "txn_date",
+            "product_id",
+            "product__product_id",
+            "product__product_name",
+            "product__category__category",
+        )
+        .annotate(
+            sales_qty=Coalesce(Sum("quantity"), Value(0, output_field=IntegerField())),
+            sales_amount=Coalesce(Sum("line_amount"), Decimal("0.00")),
+        )
+        .order_by("-txn_date", "product__product_name", "product__product_id")
+    )
+
+    totals = {
+        "sales_qty": sum(r["sales_qty"] or 0 for r in rows),
+        "sales_amount": sum((r["sales_amount"] or Decimal("0.00")) for r in rows),
+    }
+
+    return {
+        "rows": rows,
+        "totals": totals,
+        "clean_start": clean_start,
+        "clean_end": clean_end,
+    }
+
+def _classify_txn_bucket(txn_type: str) -> str | None:
+    normalized = (txn_type or "").strip().lower().replace("-", "_").replace(" ", "_")
+    if normalized in {"bbf", "balance_brought_forward", "opening_balance", "opening_stock"}:
+        return "bbf"
+    if normalized in {"purchase", "purchases", "stock_in", "restock"}:
+        return "purchase"
+    if normalized in {"sales", "sale"}:
+        return "sales"
+    if normalized in {"in_transfer", "transfer_in", "inbound_transfer"}:
+        return "in_transfer"
+    if normalized in {"out_transfer", "transfer_out", "outbound_transfer"}:
+        return "out_transfer"
+    if normalized in {"return", "returns", "sales_return", "customer_return"}:
+        return "return"
+    return None
+
+
+def _format_qty(val: Decimal):
+    if val == val.to_integral_value():
+        return int(val)
+    return format(val.normalize(), "f")
+
+
+def _to_aware_day_bounds(d):
+    if not d:
+        return None, None
+    tz = timezone.get_current_timezone()
+    start_dt = timezone.make_aware(datetime.combine(d, time.min), tz)
+    end_dt = timezone.make_aware(datetime.combine(d, time.max), tz)
+    return start_dt, end_dt
+
+
+def get_fixed_business_start_date(store_id: str = "", product_query: str = ""):
+    qs = InventoryTransaction.objects.all()
+    if store_id:
+        qs = qs.filter(product_store_id=store_id)
+    if product_query:
+        q_clean = product_query.strip()
+        qs = qs.filter(
+            Q(product__product_name__icontains=q_clean)
+            | Q(product__product_id__icontains=q_clean)
+        )
+
+    earliest_bbf_txn = (
+        qs.filter(transaction_type__iexact="bbf")
+        .order_by("transaction_date", "id")
+        .first()
+    )
+    fallback_date = (
+        timezone.localtime(earliest_bbf_txn.transaction_date).date()
+        if earliest_bbf_txn and earliest_bbf_txn.transaction_date
+        else timezone.localdate()
+    )
+    return BusinessSetting.get_effective_start_date(fallback_date=fallback_date)
+
+
+def get_inventory_movement_summary(
+    *,
+    store_id: str = "",
+    product_query: str = "",
+    start_date: str = "",
+    end_date: str = "",
+):
+    today = timezone.localdate()
+    fixed_start_date = get_fixed_business_start_date(
+        store_id=store_id,
+        product_query=product_query,
+    )
+
+    # Start date is always fixed to the automated business starting date
+    effective_start_str = fixed_start_date.strftime("%Y-%m-%d")
+
+    # End date defaults to current date when not provided
+    requested_end_str = (end_date or "").strip() or today.strftime("%Y-%m-%d")
+
+    _, parsed_end_dt, _, clean_end = parse_date_range(effective_start_str, requested_end_str)
+    effective_end_date = (
+        timezone.localtime(parsed_end_dt).date() if parsed_end_dt else today
+    )
+
+    # Ensure end date is not earlier than the fixed start date
+    if effective_end_date < fixed_start_date:
+        effective_end_date = fixed_start_date
+    clean_end = effective_end_date.strftime("%Y-%m-%d")
+
+    start_dt, _ = _to_aware_day_bounds(fixed_start_date)
+    _, end_dt = _to_aware_day_bounds(effective_end_date)
+
+    base_qs = InventoryTransaction.objects.select_related(
+        "product",
+        "product__category",
+        "product_store",
+    )
+
+    if store_id:
+        base_qs = base_qs.filter(product_store_id=store_id)
+
+    if product_query:
+        q_clean = product_query.strip()
+        base_qs = base_qs.filter(
+            Q(product__product_name__icontains=q_clean)
+            | Q(product__product_id__icontains=q_clean)
+        )
+
+    bbf_by_product = defaultdict(Decimal)
+
+    # 1. Prior-period net stock strictly before fixed_start_date
+    if start_dt:
+        prior_qs = base_qs.filter(transaction_date__lt=start_dt)
+        for txn in prior_qs:
+            prod = txn.product
+            if not prod:
+                continue
+            qty = Decimal(str(txn.quantity or 0))
+            bucket = _classify_txn_bucket(txn.transaction_type)
+            if bucket in {"bbf", "purchase", "return", "in_transfer"}:
+                bbf_by_product[prod.pk] += qty
+            elif bucket in {"sales", "out_transfer"}:
+                bbf_by_product[prod.pk] -= qty
+
+    # 2. Period movements within [start_dt, end_dt]
+    period_qs = base_qs.filter(transaction_date__gte=start_dt, transaction_date__lte=end_dt)
+
+    product_meta = {}
+    movements = defaultdict(
+        lambda: {
+            "bbf": Decimal("0"),
+            "purchase": Decimal("0"),
+            "sales": Decimal("0"),
+            "in_transfer": Decimal("0"),
+            "out_transfer": Decimal("0"),
+            "return": Decimal("0"),
+        }
+    )
+
+    for txn in period_qs:
+        prod = txn.product
+        if not prod:
+            continue
+        product_meta[prod.pk] = prod
+        qty = Decimal(str(txn.quantity or 0))
+        bucket = _classify_txn_bucket(txn.transaction_type)
+        if bucket == "bbf":
+            bbf_by_product[prod.pk] += qty
+            movements[prod.pk]["bbf"] += qty
+        elif bucket in movements[prod.pk]:
+            movements[prod.pk][bucket] += qty
+
+    for prod_id, bbf_val in bbf_by_product.items():
+        if bbf_val != 0 and prod_id not in product_meta:
+            txn_ref = (
+                base_qs.filter(product_id=prod_id)
+                .select_related("product", "product__category")
+                .first()
+            )
+            if txn_ref and txn_ref.product:
+                product_meta[prod_id] = txn_ref.product
+
+    sorted_products = sorted(
+        product_meta.values(),
+        key=lambda p: ((p.product_id or "").lower(), (p.product_name or "").lower()),
+    )
+
+    rows = []
+    tot_bbf = Decimal("0")
+    tot_purchase = Decimal("0")
+    tot_sales = Decimal("0")
+    tot_in_transfer = Decimal("0")
+    tot_out_transfer = Decimal("0")
+    tot_return = Decimal("0")
+    tot_balance = Decimal("0")
+
+    for prod in sorted_products:
+        bbf = bbf_by_product[prod.pk]
+        m = movements[prod.pk]
+        purchase = m["purchase"]
+        sales = m["sales"]
+        in_transfer = m["in_transfer"]
+        out_transfer = m["out_transfer"]
+        ret = m["return"]
+
+        balance = (bbf + purchase + ret + in_transfer) - (sales + out_transfer)
+
+        tot_bbf += bbf
+        tot_purchase += purchase
+        tot_sales += sales
+        tot_in_transfer += in_transfer
+        tot_out_transfer += out_transfer
+        tot_return += ret
+        tot_balance += balance
+
+        rows.append({
+            "product_code": prod.product_id,
+            "product_category": prod.category.category if prod.category else "—",
+            "product_name": prod.product_name,
+            "bbf": _format_qty(bbf),
+            "purchase": _format_qty(purchase),
+            "sales": _format_qty(sales),
+            "in_transfer": _format_qty(in_transfer),
+            "out_transfer": _format_qty(out_transfer),
+            "return": _format_qty(ret),
+            "balance": _format_qty(balance),
+            "balance_raw": balance,
+        })
+
+    totals = {
+        "bbf": _format_qty(tot_bbf),
+        "purchase": _format_qty(tot_purchase),
+        "sales": _format_qty(tot_sales),
+        "in_transfer": _format_qty(tot_in_transfer),
+        "out_transfer": _format_qty(tot_out_transfer),
+        "return": _format_qty(tot_return),
+        "balance": _format_qty(tot_balance),
+    }
+
+    return {
+        "rows": rows,
+        "totals": totals,
+        "clean_start": effective_start_str,
+        "clean_end": clean_end,
+        "start_date_display": fixed_start_date.strftime("%d/%m/%y"),
+        "today_date": today.strftime("%d/%m/%y"),
+    }
+
+def get_filtered_invoices(
+    store_id: str = "",
+    customer_query: str = "",
+    start_dt=None,
+    end_dt=None,
+):
+    qs = (
+        Invoice.objects.select_related("store")
+        .prefetch_related("lines__product")
+        .order_by("-invoice_date", "-pk")
+    )
+
+    clean_store_id = (store_id or "").strip()
+    clean_customer = (customer_query or "").strip()
+
+    if clean_store_id:
+        qs = qs.filter(store_id=clean_store_id)
+
+    if clean_customer:
+        qs = qs.filter(
+            Q(customer_name__icontains=clean_customer)
+            | Q(customer_phone__icontains=clean_customer)
+            | Q(invoice_number__icontains=clean_customer)
+        )
+
+    if start_dt:
+        qs = qs.filter(invoice_date__gte=start_dt)
+
+    if end_dt:
+        qs = qs.filter(invoice_date__lte=end_dt)
+
+    if start_dt and end_dt and start_dt > end_dt:
+        return qs.none()
+
+    return qs
+
+
+def summarize_invoices(invoices):
+    totals = {
+        "items": 0,
+        "cost_price": Decimal("0.00"),
+        "selling_price": Decimal("0.00"),
+        "net_pay": Decimal("0.00"),
+        "profit": Decimal("0.00"),
+    }
+
+    for inv in invoices:
+        totals["items"] += inv.lines.count()
+        totals["cost_price"] += Decimal(str(inv.total_cost or Decimal("0.00")))
+        totals["selling_price"] += Decimal(str(inv.subtotal or Decimal("0.00")))
+        totals["net_pay"] += Decimal(str(inv.net_total or Decimal("0.00")))
+        totals["profit"] += Decimal(str(inv.total_profit or Decimal("0.00")))
+
+    return totals

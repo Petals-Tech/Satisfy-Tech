@@ -1,0 +1,205 @@
+{% extends "pages/base.html" %}
+{% load humanize %}
+
+{% block title %}Customer Invoices — Satisfy Global Enterprises{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+        Customer Invoices
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        Invoices synchronized with store stock balances and inventory transactions
+      </p>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <a
+        href="{% url 'inventory:invoice_product_profit' %}"
+        class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+      >
+        Profit by Product
+      </a>
+      <a
+        href="{% url 'inventory:invoice_create' %}"
+        class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-sm transition"
+      >
+        + New Customer Invoice
+      </a>
+    </div>
+  </div>
+
+  {% if messages %}
+    <div class="space-y-2">
+      {% for message in messages %}
+        <div class="rounded-lg border px-4 py-2.5 text-xs font-medium {% if message.tags == 'error' or message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800{% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Filter Bar -->
+  <form
+    method="get"
+    class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center gap-3 text-xs sm:text-sm"
+  >
+    <select
+      name="store"
+      aria-label="Filter by store"
+      class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+    >
+      <option value="">All Stores</option>
+      {% for s in stores %}
+        <option value="{{ s.pk }}" {% if selected_store_id == s.pk|stringformat:"s" %}selected{% endif %}>
+          {{ s }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <input
+      type="text"
+      name="customer"
+      value="{{ customer_query }}"
+      placeholder="Search customer name..."
+      aria-label="Search customer name"
+      class="w-full sm:w-56 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+    />
+
+    <div class="flex items-center gap-2">
+      <label for="invoiceStartDate" class="text-xs font-medium text-slate-600">From:</label>
+      <input
+        id="invoiceStartDate"
+        type="date"
+        name="start_date"
+        value="{{ start_date }}"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+      />
+    </div>
+
+    <div class="flex items-center gap-2">
+      <label for="invoiceEndDate" class="text-xs font-medium text-slate-600">To:</label>
+      <input
+        id="invoiceEndDate"
+        type="date"
+        name="end_date"
+        value="{{ end_date }}"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+      />
+    </div>
+
+    <button
+      type="submit"
+      class="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+    >
+      Filter
+    </button>
+
+    <a
+      href="{% url 'inventory:invoice_list' %}"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+    >
+      Reset
+    </a>
+  </form>
+
+  <!-- Invoices Table -->
+  <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-slate-200 dark:border-slate-700">
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Invoice #</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Customer</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Store</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Date</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Items</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Cost Price</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Actual Selling Price</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Net Pay</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Profit</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for inv in invoices %}
+            <tr>
+              <td class="py-3 px-3 font-semibold">
+                <a href="{% url 'inventory:invoice_detail' inv.pk %}" class="text-blue-600 hover:underline">
+                  {{ inv.invoice_number }}
+                </a>
+              </td>
+              <td class="py-3 px-3">
+                <div class="font-medium">{{ inv.customer_name }}</div>
+                {% if inv.customer_phone %}
+                  <div class="text-xs text-slate-500 dark:text-slate-400">{{ inv.customer_phone }}</div>
+                {% endif %}
+              </td>
+              <td class="py-3 px-3">{{ inv.store }}</td>
+              <td class="py-3 px-3 whitespace-nowrap">{{ inv.invoice_date|date:"d/m/Y H:i" }}</td>
+              <td class="py-3 px-3">{{ inv.lines.count }}</td>
+              <td class="py-3 px-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                ₦{{ inv.total_cost|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3 px-3 text-right font-medium text-slate-700 dark:text-slate-300">
+                ₦{{ inv.subtotal|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3 px-3 text-right font-semibold text-slate-900 dark:text-white">
+                ₦{{ inv.net_total|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3 px-3 text-right font-semibold {% if inv.total_profit < 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">
+                ₦{{ inv.total_profit|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3 px-3 text-right whitespace-nowrap space-x-2">
+                <a
+                  href="{% url 'inventory:invoice_detail' inv.pk %}"
+                  class="inline-block rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                >
+                  View
+                </a>
+                <form
+                  method="post"
+                  action="{% url 'inventory:invoice_delete' inv.pk %}"
+                  onsubmit="return confirm('Delete {{ inv.invoice_number }} and restore store stock balances?');"
+                  class="inline"
+                >
+                  {% csrf_token %}
+                  <button
+                    type="submit"
+                    class="rounded-md bg-rose-600 hover:bg-rose-700 px-2.5 py-1 text-xs font-semibold text-white transition cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="10" class="py-10 text-center text-slate-500 dark:text-slate-400">
+                No customer invoices match the selected filters. Click <strong>+ New Customer Invoice</strong> to create one.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        {% if invoices %}
+          <tfoot>
+            <tr class="border-t-2 border-slate-800 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+              <td colspan="4" class="py-3.5 px-3 uppercase text-xs">Total</td>
+              <td class="py-3.5 px-3">{{ totals.items|intcomma }}</td>
+              <td class="py-3.5 px-3 text-right">₦{{ totals.cost_price|floatformat:2|intcomma }}</td>
+              <td class="py-3.5 px-3 text-right">₦{{ totals.selling_price|floatformat:2|intcomma }}</td>
+              <td class="py-3.5 px-3 text-right">₦{{ totals.net_pay|floatformat:2|intcomma }}</td>
+              <td class="py-3.5 px-3 text-right {% if totals.profit < 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">
+                ₦{{ totals.profit|floatformat:2|intcomma }}
+              </td>
+              <td class="py-3.5 px-3"></td>
+            </tr>
+          </tfoot>
+        {% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

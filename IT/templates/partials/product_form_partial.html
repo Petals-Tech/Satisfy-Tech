@@ -1,0 +1,100 @@
+<form method="post"
+      enctype="multipart/form-data"
+      hx-post="{% if is_edit %}{% url 'inventory:product_edit' product.pk %}{% else %}{% url 'inventory:product_create' %}{% endif %}"
+      hx-encoding="multipart/form-data"
+      hx-target="#product-form-wrapper"
+      hx-swap="innerHTML"
+      class="space-y-6">
+  {% csrf_token %}
+
+  {% if success_message %}
+    <div class="rounded-lg bg-green-100 border border-green-400 px-4 py-3 text-sm text-green-800">
+      {{ success_message }}
+    </div>
+  {% endif %}
+  {% if error_message %}
+    <div class="rounded-lg bg-red-100 border border-red-400 px-4 py-3 text-sm text-red-800">
+      {{ error_message }}
+    </div>
+  {% endif %}
+
+  <div class="bg-white rounded-lg shadow p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <label class="block text-sm font-medium mb-1">Category</label>
+      {{ form.category }}
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1">Product Name</label>
+      {{ form.product_name }}
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1">Unit Price</label>
+      {{ form.unit_price }}
+    </div>
+    <div>
+      <label class="block text-sm font-medium mb-1">Product Images (Max 5)</label>
+      {{ form.images }}
+      {% if form.images.errors %}
+        <p class="text-xs text-red-600 mt-1">{{ form.images.errors|join:", " }}</p>
+      {% endif %}
+    </div>
+    <div class="md:col-span-2">
+      <label class="block text-sm font-medium mb-1">Product Description</label>
+      {{ form.product_description }}
+    </div>
+
+    {% if existing_images %}
+      <div class="md:col-span-2 flex flex-wrap gap-3 pt-2">
+        {% for img in existing_images %}
+          <img src="{{ img.image.url }}" alt="{{ product.product_name }}" class="h-20 w-20 object-cover rounded border" />
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="bg-white rounded-lg shadow p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-base font-semibold">Product Properties</h2>
+      <button type="button"
+              onclick="addPropertyRow()"
+              class="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
+        + Add Property
+      </button>
+    </div>
+
+    <div id="property-rows" class="space-y-3">
+      {% if existing_properties %}
+        {% for prop in existing_properties %}
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 property-row items-center">
+            <input type="text" name="property_name" value="{{ prop.property_name }}" placeholder="Property (e.g. Color)"
+                   class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+            <input type="text" name="property_value" value="{{ prop.property_value }}" placeholder="Value (e.g. Black)"
+                   class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+            <button type="button" onclick="removePropertyRow(this)"
+                    class="md:col-span-2 rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700">
+              Remove
+            </button>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 property-row items-center">
+          <input type="text" name="property_name" placeholder="Property (e.g. Color)"
+                 class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+          <input type="text" name="property_value" placeholder="Value (e.g. Black)"
+                 class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+          <button type="button" onclick="removePropertyRow(this)"
+                  class="md:col-span-2 rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700">
+            Remove
+          </button>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="mt-6 flex justify-end">
+      <button type="submit"
+              class="rounded bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+        {% if is_edit %}Update Product{% else %}Save Product{% endif %}
+      </button>
+    </div>
+  </div>
+</form>

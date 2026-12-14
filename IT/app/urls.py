@@ -1,0 +1,34 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    
+    path('',views.home, name="home"),
+    path("inventory/", views.inventory_store_list, name="inventory_store_list"),
+    path("stores/new/", views.store_create, name="store_create"),
+    path("categories/new/", views.category_create, name="category_create"),
+    path("stores/<int:pk>/toggle-active/", views.store_toggle_active, name="store_toggle_active"),
+    path("categories/<int:pk>/toggle-active/", views.category_toggle_active, name="category_toggle_active"),
+
+    path("products/", views.product_list, name="product_list"),
+    path("products/new/", views.product_create_or_edit, name="product_create"),
+    path("products/<int:pk>/edit/", views.product_create_or_edit, name="product_edit"),
+    path("products/<int:pk>/", views.product_detail, name="product_detail"),
+    path("pricing/", views.selling_price_manage, name="selling_price_manage"),
+    path("cost-prices/", views.cost_price_manage, name="cost_price_manage"),
+    path("transactions/new/", views.transaction_create, name="transaction_create"),
+    path("transactions/price-lookup/", views.transaction_price_lookup, name="transaction_price_lookup"),
+    
+    path("invoices/", views.invoice_list, name="invoice_list"),
+    path("invoices/new/", views.invoice_create, name="invoice_create"),
+    path("invoices/<int:pk>/", views.invoice_detail, name="invoice_detail"),
+    path("invoices/<int:pk>/delete/", views.invoice_delete, name="invoice_delete"),
+    path("invoices/price-lookup/", views.invoice_price_lookup, name="invoice_price_lookup"),
+    path("invoices/store-products/", views.invoice_store_products, name="invoice_store_products"),
+    path("invoices/product-profit/", views.invoice_product_profit, name="invoice_product_profit"),
+    
+    path("reports/daily-inventory/", views.daily_inventory_summary, name="daily_inventory_summary"),
+    path("reports/daily-sales/", views.daily_sales_summary, name="daily_sales_summary"),
+    path("reports/inventory-movement/", views.inventory_movement, name="inventory_movement"),
+
+]

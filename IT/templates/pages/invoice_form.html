@@ -1,0 +1,537 @@
+{% extends "pages/base.html" %}
+
+{% block title %}New Customer Invoice — Satisfy Global Enterprises{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+      Customer Invoice &amp; Inventory Sales Sync
+    </h1>
+    <a
+      href="{% url 'inventory:invoice_list' %}"
+      class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+    >
+      All Invoices
+    </a>
+  </div>
+
+  {% if messages %}
+    <div class="space-y-2">
+      {% for message in messages %}
+        <div class="rounded-lg border px-4 py-2.5 text-xs font-medium {% if message.tags == 'error' or message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-800{% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Left Column: Customer Invoice Form -->
+    <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4">
+        Create Customer Invoice
+      </h2>
+
+      <form method="post" id="invoiceForm" class="space-y-4 text-sm">
+        {% csrf_token %}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="{{ header_form.customer_name.id_for_label }}" class="block text-xs font-medium text-slate-700 mb-1">
+              Customer Name *
+            </label>
+            {{ header_form.customer_name }}
+          </div>
+          <div>
+            <label for="{{ header_form.customer_phone.id_for_label }}" class="block text-xs font-medium text-slate-700 mb-1">
+              Customer Phone
+            </label>
+            {{ header_form.customer_phone }}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="{{ header_form.store.id_for_label }}" class="block text-xs font-medium text-slate-700 mb-1">
+              Fulfilling Store *
+            </label>
+            {{ header_form.store }}
+            <p id="storeStockHint" class="mt-1 text-[11px] text-slate-500">
+              Select a store to load products with balance &gt; 0.
+            </p>
+          </div>
+          <div>
+            <label for="{{ header_form.invoice_date.id_for_label }}" class="block text-xs font-medium text-slate-700 mb-1">
+              Invoice Date *
+            </label>
+            {{ header_form.invoice_date }}
+          </div>
+        </div>
+
+        <!-- Line Items Formset -->
+        <div class="pt-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Invoice Line Items
+            </span>
+            <button
+              type="button"
+              id="addLineBtn"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer"
+            >
+              + Add Item
+            </button>
+          </div>
+
+          {{ line_formset.management_form }}
+
+          <div id="invoiceLinesContainer" class="space-y-3">
+            {% for form in line_formset %}
+              <div class="invoice-line-row rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div class="sm:col-span-4">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Product</label>
+                    {{ form.product }}
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Qty</label>
+                    {{ form.quantity }}
+                  </div>
+                  <div class="sm:col-span-3">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Unit Price (Auto)</label>
+                    {{ form.unit_price }}
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Discount</label>
+                    {{ form.discount }}
+                  </div>
+                  <div class="sm:col-span-1 flex justify-end">
+                    <div class="hidden">{{ form.DELETE }}</div>
+                    <button
+                      type="button"
+                      onclick="removeInvoiceLine(this)"
+                      class="rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 px-2.5 py-2 text-xs font-semibold transition cursor-pointer"
+                      title="Remove line"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                </div>
+                <p class="line-error hidden text-xs font-medium text-rose-600"></p>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <p id="formGuardNotice" class="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"></p>
+
+        <div>
+          <label for="{{ header_form.notes.id_for_label }}" class="block text-xs font-medium text-slate-700 mb-1">
+            Notes
+          </label>
+          {{ header_form.notes }}
+        </div>
+
+        <button
+          type="submit"
+          id="generateInvoiceBtn"
+          disabled
+          class="w-full rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-400 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition cursor-pointer"
+        >
+          Generate Invoice &amp; Sync Sales
+        </button>
+      </form>
+    </div>
+
+    <!-- Right Column: Recent Invoices -->
+    <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4">
+        Recent Invoices
+      </h2>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-200 dark:border-slate-700">
+              <th class="py-2.5 px-3 font-semibold uppercase">Invoice #</th>
+              <th class="py-2.5 px-3 font-semibold uppercase">Customer</th>
+              <th class="py-2.5 px-3 font-semibold uppercase">Store</th>
+              <th class="py-2.5 px-3 font-semibold uppercase">Total</th>
+              <th class="py-2.5 px-3 font-semibold uppercase text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for inv in recent_invoices %}
+              <tr>
+                <td class="py-2.5 px-3 font-semibold">
+                  <a href="{% url 'inventory:invoice_detail' inv.pk %}" class="text-blue-600 hover:underline">
+                    {{ inv.invoice_number }}
+                  </a>
+                </td>
+                <td class="py-2.5 px-3">{{ inv.customer_name }}</td>
+                <td class="py-2.5 px-3">{{ inv.store }}</td>
+                <td class="py-2.5 px-3 font-medium">{{ inv.subtotal|floatformat:2 }}</td>
+                <td class="py-2.5 px-3 text-right">
+                  <form
+                    method="post"
+                    action="{% url 'inventory:invoice_delete' inv.pk %}"
+                    onsubmit="return confirm('Delete {{ inv.invoice_number }} and recalculate store stock?');"
+                    class="inline"
+                  >
+                    {% csrf_token %}
+                    <button
+                      type="submit"
+                      class="rounded-md bg-rose-600 hover:bg-rose-700 px-2.5 py-1 text-[11px] font-semibold text-white transition cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="5" class="py-8 text-center text-slate-500">
+                  No invoices generated yet.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const formEl = document.getElementById("invoiceForm");
+    const submitBtn = document.getElementById("generateInvoiceBtn");
+    const noticeEl = document.getElementById("formGuardNotice");
+    const storeHintEl = document.getElementById("storeStockHint");
+    const storeSelect = formEl?.querySelector("select[name='store']");
+    const customerNameInput = formEl?.querySelector("input[name='customer_name']");
+    const invoiceDateInput = formEl?.querySelector("input[name='invoice_date']");
+
+    const baseInputClasses = "w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none";
+    const errorInputClasses = "w-full rounded-lg border border-rose-500 bg-rose-50/40 px-3 py-2 text-xs focus:border-rose-600 focus:outline-none";
+    const readonlyPriceClasses = "w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-semibold cursor-not-allowed opacity-85 focus:outline-none";
+
+    let storeProducts = []; // [{id, label, available}]
+
+    formEl?.querySelectorAll("input:not([type='checkbox']):not([type='hidden']), select, textarea").forEach((el) => {
+      if (el.name && el.name.endsWith("-unit_price")) {
+        el.className = readonlyPriceClasses;
+      } else {
+        el.className = baseInputClasses;
+      }
+      if (el.name && (el.name.endsWith("-quantity") || el.name.endsWith("-discount")) && el.value === "0.00") {
+        el.value = "";
+      }
+    });
+
+    function populateProductDropdown(selectEl, preserveValue = "") {
+      if (!selectEl) return;
+      selectEl.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = storeSelect?.value
+        ? (storeProducts.length ? "- Select in-stock product -" : "- No products with stock > 0 -")
+        : "- Select store first -";
+      selectEl.appendChild(placeholder);
+
+      storeProducts.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = String(p.id);
+        opt.textContent = p.label;
+        opt.dataset.available = p.available;
+        if (preserveValue && String(p.id) === String(preserveValue)) {
+          opt.selected = true;
+        }
+        selectEl.appendChild(opt);
+      });
+    }
+
+    async function loadProductsForStore(storeId) {
+      if (!storeId) {
+        storeProducts = [];
+        if (storeHintEl) storeHintEl.textContent = "Select a store to load products with balance > 0.";
+        document.querySelectorAll(".invoice-line-row select[name$='-product']").forEach((sel) => {
+          populateProductDropdown(sel, "");
+          const row = sel.closest(".invoice-line-row");
+          const priceInput = row?.querySelector("input[name$='-unit_price']");
+          if (priceInput) priceInput.value = "0.00";
+        });
+        validateFormState();
+        return;
+      }
+
+      if (storeHintEl) storeHintEl.textContent = "Loading in-stock products...";
+      try {
+        const res = await fetch(`{% url 'inventory:invoice_store_products' %}?store_id=${encodeURIComponent(storeId)}`);
+        if (res.ok) {
+          const data = await res.json();
+          storeProducts = data.products || [];
+          if (storeHintEl) {
+            storeHintEl.textContent = `${storeProducts.length} product(s) with balance > 0 in selected store.`;
+          }
+          document.querySelectorAll(".invoice-line-row select[name$='-product']").forEach((sel) => {
+            const currentVal = sel.value;
+            const stillAvailable = storeProducts.some((p) => String(p.id) === String(currentVal));
+            populateProductDropdown(sel, stillAvailable ? currentVal : "");
+            if (!stillAvailable) {
+              const priceInput = sel.closest(".invoice-line-row")?.querySelector("input[name$='-unit_price']");
+              if (priceInput) priceInput.value = "0.00";
+            }
+          });
+        }
+      } catch (err) {
+        console.error("Failed to load store products:", err);
+        if (storeHintEl) storeHintEl.textContent = "Could not load store products.";
+      }
+      validateFormState();
+    }
+
+    async function fetchUnitPrice(productId, priceInput) {
+      if (!productId || !priceInput) {
+        if (priceInput) priceInput.value = "0.00";
+        return;
+      }
+      const url = `{% url 'inventory:invoice_price_lookup' %}?product_id=${encodeURIComponent(productId)}`;
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          priceInput.value = data.unit_price ?? "0.00";
+        }
+      } catch (err) {
+        console.error("Price lookup failed:", err);
+      }
+    }
+
+    function validateFormState() {
+      let hasError = false;
+      let missingReason = "";
+
+      if (!customerNameInput || !customerNameInput.value.trim()) {
+        missingReason = "Enter Customer Name.";
+      } else if (!storeSelect || !storeSelect.value) {
+        missingReason = "Select a Fulfilling Store.";
+      } else if (invoiceDateInput && !invoiceDateInput.value) {
+        missingReason = "Select an Invoice Date.";
+      }
+
+      const rows = Array.from(document.querySelectorAll(".invoice-line-row")).filter((r) => !r.classList.contains("hidden"));
+      const requestedByProduct = {};
+
+      rows.forEach((row) => {
+        const prodSel = row.querySelector("select[name$='-product']");
+        const qtyInput = row.querySelector("input[name$='-quantity']");
+        const discInput = row.querySelector("input[name$='-discount']");
+        const errEl = row.querySelector(".line-error");
+        const prodId = prodSel?.value || "";
+        const qtyVal = qtyInput?.value ? parseFloat(qtyInput.value) : NaN;
+
+        if (prodId && !Number.isNaN(qtyVal) && qtyVal > 0) {
+          requestedByProduct[prodId] = (requestedByProduct[prodId] || 0) + qtyVal;
+        }
+
+        if (errEl) {
+          errEl.textContent = "";
+          errEl.classList.add("hidden");
+        }
+        if (qtyInput) qtyInput.className = baseInputClasses;
+        if (discInput) discInput.className = baseInputClasses;
+      });
+
+      let validLineCount = 0;
+      rows.forEach((row) => {
+        const prodSel = row.querySelector("select[name$='-product']");
+        const qtyInput = row.querySelector("input[name$='-quantity']");
+        const priceInput = row.querySelector("input[name$='-unit_price']");
+        const discInput = row.querySelector("input[name$='-discount']");
+        const errEl = row.querySelector(".line-error");
+
+        const prodId = prodSel?.value || "";
+        const rawQtyStr = (qtyInput?.value || "").trim();
+        const qtyVal = rawQtyStr ? parseFloat(rawQtyStr) : NaN;
+        const unitPriceVal = priceInput?.value ? parseFloat(priceInput.value) : 0;
+        const rawDiscStr = (discInput?.value || "").trim();
+        const discVal = rawDiscStr ? parseFloat(rawDiscStr) : NaN;
+
+        const productMeta = storeProducts.find((p) => String(p.id) === String(prodId));
+        const availableQty = productMeta ? parseFloat(productMeta.available) : 0;
+        const grossAmount = (!Number.isNaN(qtyVal) && qtyVal > 0 ? qtyVal : 0) * (Number.isNaN(unitPriceVal) ? 0 : unitPriceVal);
+
+        let rowErr = "";
+        let discErr = false;
+
+        if (!prodId) {
+          if (!missingReason) missingReason = "Select a product for every line item.";
+        } else if (!rawQtyStr) {
+          if (!missingReason) missingReason = "Enter a quantity for every selected product.";
+        } else if (Number.isNaN(qtyVal) || qtyVal <= 0) {
+          rowErr = "Quantity must be greater than 0.";
+        } else if (requestedByProduct[prodId] > availableQty) {
+          rowErr = `Error: Requested quantity (${requestedByProduct[prodId]}) exceeds available balance (${availableQty}) for this product in the selected store.`;
+        } else if (!rawDiscStr) {
+          if (!missingReason) missingReason = "Enter a discount value (or 0) for every line item.";
+        } else if (Number.isNaN(discVal) || discVal < 0) {
+          rowErr = "Discount cannot be negative.";
+          discErr = true;
+        } else if (discVal > grossAmount) {
+          rowErr = `Discount (${discVal.toFixed(2)}) cannot exceed line gross total (${grossAmount.toFixed(2)}).`;
+          discErr = true;
+        } else {
+          validLineCount += 1;
+        }
+
+        if (rowErr) {
+          hasError = true;
+          if (discErr && discInput) {
+            discInput.className = errorInputClasses;
+          } else if (qtyInput) {
+            qtyInput.className = errorInputClasses;
+          }
+          if (errEl) {
+            errEl.textContent = rowErr;
+            errEl.classList.remove("hidden");
+          }
+        }
+      });
+
+      if (!missingReason && validLineCount === 0) {
+        missingReason = "Select an in-stock product and enter quantity and discount values.";
+      }
+
+      const canSubmit = !hasError && !missingReason && validLineCount === rows.length && validLineCount > 0;
+      if (submitBtn) submitBtn.disabled = !canSubmit;
+
+      if (noticeEl) {
+        if (hasError) {
+          noticeEl.textContent = "Resolve quantity, stock balance, or discount errors before generating the invoice.";
+          noticeEl.className = "text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2";
+          noticeEl.classList.remove("hidden");
+        } else if (missingReason) {
+          noticeEl.textContent = missingReason;
+          noticeEl.className = "text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2";
+          noticeEl.classList.remove("hidden");
+        } else {
+          noticeEl.textContent = "";
+          noticeEl.classList.add("hidden");
+        }
+      }
+    }
+
+    function bindLineRow(row) {
+      const prodSel = row.querySelector("select[name$='-product']");
+      const qtyInput = row.querySelector("input[name$='-quantity']");
+      const priceInput = row.querySelector("input[name$='-unit_price']");
+      const discInput = row.querySelector("input[name$='-discount']");
+
+      populateProductDropdown(prodSel, prodSel?.value || "");
+
+      if (priceInput) {
+        priceInput.readOnly = true;
+        priceInput.setAttribute("readonly", "readonly");
+        priceInput.className = readonlyPriceClasses;
+        if (!priceInput.value) priceInput.value = "0.00";
+      }
+
+      if (qtyInput && qtyInput.value === "0.00") qtyInput.value = "";
+      if (discInput && discInput.value === "0.00") discInput.value = "";
+
+      prodSel?.addEventListener("change", async function () {
+        await fetchUnitPrice(prodSel.value, priceInput);
+        validateFormState();
+      });
+
+      qtyInput?.addEventListener("input", validateFormState);
+      qtyInput?.addEventListener("change", validateFormState);
+      discInput?.addEventListener("input", validateFormState);
+      discInput?.addEventListener("change", validateFormState);
+    }
+
+    document.querySelectorAll(".invoice-line-row").forEach(bindLineRow);
+
+    storeSelect?.addEventListener("change", function () {
+      loadProductsForStore(storeSelect.value);
+    });
+
+    customerNameInput?.addEventListener("input", validateFormState);
+    invoiceDateInput?.addEventListener("change", validateFormState);
+
+    document.getElementById("addLineBtn")?.addEventListener("click", function () {
+      const totalFormsInput = document.querySelector("input[name='lines-TOTAL_FORMS']");
+      const container = document.getElementById("invoiceLinesContainer");
+      const firstRow = container?.querySelector(".invoice-line-row");
+      if (!totalFormsInput || !container || !firstRow) return;
+
+      const idx = parseInt(totalFormsInput.value, 10);
+      const clone = firstRow.cloneNode(true);
+      clone.classList.remove("hidden");
+
+      clone.querySelectorAll("input, select, textarea, label").forEach((el) => {
+        if (el.name) el.name = el.name.replace(/lines-\d+-/, `lines-${idx}-`);
+        if (el.id) el.id = el.id.replace(/lines-\d+-/, `lines-${idx}-`);
+        if (el.htmlFor) el.htmlFor = el.htmlFor.replace(/lines-\d+-/, `lines-${idx}-`);
+        if (el.type === "checkbox") {
+          el.checked = false;
+        } else if (el.tagName !== "LABEL") {
+          el.value = el.name && el.name.endsWith("-unit_price") ? "0.00" : "";
+        }
+      });
+
+      const errEl = clone.querySelector(".line-error");
+      if (errEl) {
+        errEl.textContent = "";
+        errEl.classList.add("hidden");
+      }
+
+      container.appendChild(clone);
+      totalFormsInput.value = idx + 1;
+      bindLineRow(clone);
+      validateFormState();
+    });
+
+    formEl?.addEventListener("submit", function (e) {
+      validateFormState();
+      if (submitBtn && submitBtn.disabled) {
+        e.preventDefault();
+      }
+    });
+
+    window.removeInvoiceLine = function (btn) {
+      const row = btn.closest(".invoice-line-row");
+      const container = document.getElementById("invoiceLinesContainer");
+      if (!row || !container) return;
+
+      const deleteCheckbox = row.querySelector("input[type='checkbox'][name$='-DELETE']");
+      const visibleRows = Array.from(container.querySelectorAll(".invoice-line-row")).filter((r) => !r.classList.contains("hidden"));
+
+      if (visibleRows.length <= 1) {
+        row.querySelectorAll("input:not([type='checkbox']), select").forEach((el) => {
+          el.value = el.name && el.name.endsWith("-unit_price") ? "0.00" : "";
+        });
+        if (deleteCheckbox) deleteCheckbox.checked = false;
+        validateFormState();
+        return;
+      }
+
+      if (deleteCheckbox) {
+        deleteCheckbox.checked = true;
+      }
+      row.classList.add("hidden");
+      validateFormState();
+    };
+
+    if (storeSelect?.value) {
+      loadProductsForStore(storeSelect.value);
+    } else {
+      validateFormState();
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,814 @@
+import logging
+import requests # <--- Make sure to import this at the top
+import concurrent.futures # <-- Add this to the top of your views.py
+import json # Ensure this is at the top of views.py
+from decimal import Decimal
+from django.http import JsonResponse
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib.auth import get_user_model
+from django.views.decorators.http import require_POST
+from django.contrib import messages
+
+from .forms import *
+from .models import *
+from access.models import *
+from .service import *
+from .utils import *
+
+logger = logging.getLogger(__name__)
+
+User = get_user_model()
+
+def home(request):
+    
+    return render(request, 'index.html')
+
+def _extract_properties_from_post(request) -> list[tuple[str, str]]:
+    names = request.POST.getlist("property_name")
+    values = request.POST.getlist("property_value")
+    return list(zip(names, values))
+
+
+@login_required(login_url='login')
+def product_create_or_edit(request, pk=None):
+    product = get_object_or_404(Product, pk=pk) if pk else None
+    is_edit = product is not None
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        form = ProductForm(request.POST, request.FILES, instance=product)
+        if form.is_valid():
+            try:
+                saved_product = save_product_with_details(
+                    category=form.cleaned_data["category"],
+                    product_name=form.cleaned_data["product_name"],
+                    product_description=form.cleaned_data.get("product_description"),
+                    unit_price=form.cleaned_data.get("unit_price") or Decimal("0.00"),
+                    user=request.user,
+                    product=product,
+                    properties=_extract_properties_from_post(request),
+                    image_files=form.cleaned_data.get("images") or [],
+                )
+                success_message = (
+                    f"Product {saved_product.product_id} updated successfully."
+                    if is_edit
+                    else f"Product {saved_product.product_id} created successfully."
+                )
+                product = saved_product
+                is_edit = True
+                form = ProductForm(instance=product)
+            except ValidationError as exc:
+                error_message = "; ".join(exc.messages)
+        else:
+            error_message = "Please correct the errors below."
+    else:
+        form = ProductForm(instance=product)
+
+    context = {
+        "form": form,
+        "product": product,
+        "is_edit": is_edit,
+        "existing_properties": product.properties.all() if product else [],
+        "existing_images": product.images.all() if product else [],
+        "success_message": success_message,
+        "error_message": error_message,
+    }
+
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/product_form_partial.html", context)
+    return render(request, "pages/product_form.html", context)
+
+
+@login_required(login_url='login')
+def product_list(request):
+    q = request.GET.get("q", "").strip()
+    category_id = request.GET.get("category", "").strip()
+
+    products = Product.objects.select_related("category").prefetch_related("properties", "images")
+    if q:
+        products = products.filter(
+            Q(product_id__icontains=q)
+            | Q(product_name__icontains=q)
+            | Q(product_description__icontains=q)
+        )
+    if category_id:
+        products = products.filter(category_id=category_id)
+
+    context = {
+        "products": products,
+        "categories": ProductCategory.objects.all(),
+        "selected_category": category_id,
+        "q": q,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/product_table_partial.html", context)
+    return render(request, "pages/product_list.html", context)
+
+@login_required(login_url="login")
+def product_detail(request, pk):
+    product = get_object_or_404(
+        Product.objects.select_related("category").prefetch_related("properties", "images"),
+        pk=pk,
+    )
+    scd_selling_price = get_active_selling_price(product=product, current_only=True)
+    has_scd_price = SellingPriceSCD2.objects.filter(
+        product=product,
+        is_current=True,
+        is_active=True,
+    ).exists()
+    images = list(product.images.all())
+
+    context = {
+        "product": product,
+        "current_price": scd_selling_price,
+        "scd_selling_price": scd_selling_price,
+        "has_scd_price": has_scd_price,
+        "images": images,
+        "properties": product.properties.all(),
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/product_detail_drawer.html", context)
+    return render(request, "pages/product_detail.html", context)
+
+@login_required(login_url='login')
+def selling_price_manage(request):
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        form = SellingPriceSCD2Form(request.POST, user=request.user)
+        if form.is_valid():
+            try:
+                price_obj = set_selling_price_scd2(
+                    product=form.cleaned_data["product"],
+                    product_selling_price=form.cleaned_data["product_selling_price"],
+                    user=request.user,
+                    valid_from=form.cleaned_data.get("valid_from"),
+                )
+                success_message = (
+                    f"New selling price ({price_obj.product_selling_price}) set for "
+                    f"{price_obj.product.product_name} across all stores; previous price closed."
+                )
+                form = SellingPriceSCD2Form(user=request.user)
+            except (ValidationError, PermissionDenied) as exc:
+                error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        else:
+            error_message = "Please fix the pricing form errors."
+    else:
+        form = SellingPriceSCD2Form(user=request.user)
+
+    prices_qs = SellingPriceSCD2.objects.select_related("product", "created_by", "closed_by")
+
+    context = {
+        "form": form,
+        "price_history": prices_qs[:50],
+        "success_message": success_message,
+        "error_message": error_message,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/selling_price_partial.html", context)
+    return render(request, "pages/selling_price.html", context)
+
+@login_required(login_url='login')
+def cost_price_manage(request):
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        form = CostPriceSCD2Form(request.POST, user=request.user)
+        if form.is_valid():
+            try:
+                cost_obj = set_cost_price_scd2(
+                    product=form.cleaned_data["product"],
+                    product_cost_price=form.cleaned_data["product_cost_price"],
+                    user=request.user,
+                    valid_from=form.cleaned_data.get("valid_from"),
+                )
+                success_message = (
+                    f"New cost price ({cost_obj.product_cost_price}) set for "
+                    f"{cost_obj.product.product_name} across all stores; previous cost price closed."
+                )
+                form = CostPriceSCD2Form(user=request.user)
+            except (ValidationError, PermissionDenied) as exc:
+                error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        else:
+            error_message = "Please fix the cost pricing form errors."
+    else:
+        form = CostPriceSCD2Form(user=request.user)
+
+    costs_qs = CostPriceSCD2.objects.select_related("product", "created_by", "closed_by")
+
+    context = {
+        "form": form,
+        "cost_history": costs_qs[:50],
+        "success_message": success_message,
+        "error_message": error_message,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/cost_price_partial.html", context)
+    return render(request, "pages/cost_price.html", context)
+
+@login_required(login_url="login")
+def transaction_price_lookup(request):
+    product_id = request.GET.get("product") or request.POST.get("product")
+    txn_type = (
+        request.GET.get("transaction_type")
+        or request.POST.get("transaction_type")
+        or InventoryTransaction.TXN_SALES
+    )
+
+    product = Product.objects.filter(pk=product_id).first() if product_id else None
+    price = Decimal("0.00")
+    if product:
+        if txn_type == InventoryTransaction.TXN_SALES:
+            price = get_active_selling_price(product=product, current_only=True)
+        else:
+            price = product.unit_price or Decimal("0.00")
+
+    return render(
+        request,
+        "partials/unit_price_field.html",
+        {
+            "price": price,
+            "is_sales": txn_type == InventoryTransaction.TXN_SALES,
+            "product": product,
+        },
+    )
+
+
+@login_required(login_url='login')
+def transaction_create(request):
+    success_message = None
+    error_message = None
+    active_store = request.user.store
+
+    if request.method == "POST":
+        form = InventoryTransactionForm(request.POST, request.FILES, user=request.user)
+        if form.is_valid():
+            try:
+                txn = record_inventory_transaction(
+                    product=form.cleaned_data["product"],
+                    transaction_type=form.cleaned_data["transaction_type"],
+                    quantity=form.cleaned_data["quantity"],
+                    user=request.user,
+                    requested_store=form.cleaned_data.get("product_store"),
+                    unit_price=form.cleaned_data.get("unit_price"),
+                    reference=form.cleaned_data.get("reference"),
+                    notes=form.cleaned_data.get("notes"),
+                    transaction_date=form.cleaned_data.get("transaction_date"),
+                )
+                success_message = (
+                    f"Transaction {txn.transaction_id} ({txn.transaction_type}) recorded for "
+                    f"{txn.product.product_name} at {txn.product_store.store} @ {txn.unit_price}."
+                )
+                form = InventoryTransactionForm(user=request.user)
+            except (ValidationError, PermissionDenied) as exc:
+                error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        else:
+            error_message = "Please check the transaction details."
+    else:
+        form = InventoryTransactionForm(user=request.user)
+
+    recent_txns_qs = InventoryTransaction.objects.select_related(
+        "product", "product_store", "created_by"
+    )
+    if active_store and not can_switch_stores(request.user):
+        recent_txns_qs = recent_txns_qs.filter(product_store=active_store)
+
+    context = {
+        "form": form,
+        "active_store": active_store,
+        "recent_transactions": recent_txns_qs[:25],
+        "success_message": success_message,
+        "error_message": error_message,
+    }
+
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/transaction_form_partial.html", context)
+    return render(request, "pages/transaction_form.html", context)
+
+
+@login_required(login_url='login')
+def inventory_store_list(request):
+    store_id = request.GET.get("store", "").strip()
+    q = request.GET.get("q", "").strip()
+
+    balances = InventoryStore.objects.select_related("product", "product__category", "product_store")
+
+    if not can_switch_stores(request.user):
+        if request.user.store_id:
+            balances = balances.filter(product_store_id=request.user.store_id)
+    elif store_id:
+        balances = balances.filter(product_store_id=store_id)
+
+    if q:
+        balances = balances.filter(
+            Q(product__product_id__icontains=q) | Q(product__product_name__icontains=q)
+        )
+
+    context = {
+        "balances": balances,
+        "stores": Store.objects.filter(is_active=True),
+        "selected_store": store_id,
+        "q": q,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/inventory_store_table_partial.html", context)
+    return render(request, "pages/inventory_store_list.html", context)
+
+
+@login_required(login_url="login")
+def store_create(request):
+    message = None
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        form = StoreForm(request.POST)
+        if form.is_valid():
+            s = form.save(commit=False)
+            s.created_by = request.user
+            s.save()
+            success_message = f"Store '{s.store}' created."
+            message = success_message
+            form = StoreForm()
+        else:
+            error_message = "Please check the store details."
+    else:
+        form = StoreForm()
+
+    context = {
+        "form": form,
+        "title": "Add Store",
+        "message": message,
+        "success_message": success_message,
+        "error_message": error_message,
+        "stores": Store.objects.select_related("created_by").all(),
+        "mode": "store",
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/simple_master_partial.html", context)
+    return render(request, "pages/simple_master_form.html", context)
+
+
+@login_required(login_url="login")
+@require_POST
+def store_toggle_active(request, pk):
+    store_obj = get_object_or_404(Store, pk=pk)
+    store_obj.is_active = not store_obj.is_active
+    store_obj.save(update_fields=["is_active"])
+
+    status_label = "Active" if store_obj.is_active else "Inactive"
+    success_message = f"Store '{store_obj.store}' marked as {status_label}."
+
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "partials/simple_master_partial.html",
+            {
+                "form": StoreForm(),
+                "title": "Add Store",
+                "message": success_message,
+                "success_message": success_message,
+                "stores": Store.objects.select_related("created_by").all(),
+                "mode": "store",
+            },
+        )
+    return redirect("inventory:store_create")
+
+
+@login_required(login_url="login")
+def category_create(request):
+    message = None
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        form = ProductCategoryForm(request.POST)
+        if form.is_valid():
+            c = form.save(commit=False)
+            c.created_by = request.user
+            c.save()
+            success_message = f"Category '{c.category}' created."
+            message = success_message
+            form = ProductCategoryForm()
+        else:
+            error_message = "Please check the category details."
+    else:
+        form = ProductCategoryForm()
+
+    context = {
+        "form": form,
+        "title": "Add Product Category",
+        "message": message,
+        "success_message": success_message,
+        "error_message": error_message,
+        "categories": ProductCategory.objects.select_related("created_by").all(),
+        "mode": "category",
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/simple_master_partial.html", context)
+    return render(request, "pages/simple_master_form.html", context)
+
+
+@login_required(login_url="login")
+@require_POST
+def category_toggle_active(request, pk):
+    category_obj = get_object_or_404(ProductCategory, pk=pk)
+    category_obj.is_active = not category_obj.is_active
+    category_obj.save(update_fields=["is_active"])
+
+    status_label = "Active" if category_obj.is_active else "Inactive"
+    success_message = f"Category '{category_obj.category}' marked as {status_label}."
+
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "partials/simple_master_partial.html",
+            {
+                "form": ProductCategoryForm(),
+                "title": "Add Product Category",
+                "message": success_message,
+                "success_message": success_message,
+                "categories": ProductCategory.objects.select_related("created_by").all(),
+                "mode": "category",
+            },
+        )
+    return redirect("inventory:category_create")
+
+@login_required(login_url="login")
+def invoice_store_products(request):
+    store_id = (request.GET.get("store_id") or "").strip()
+    if not store_id:
+        return JsonResponse({"products": []})
+    store = get_object_or_404(Store, pk=store_id)
+    return JsonResponse({"products": get_available_products_for_store(store)})
+
+
+@login_required(login_url="login")
+def invoice_price_lookup(request):
+    product_id = request.GET.get("product_id")
+    store_id = request.GET.get("store_id")
+    if not product_id:
+        return JsonResponse({"unit_price": "0.00", "available": "0"})
+    product = get_object_or_404(Product, pk=product_id)
+    price = get_active_selling_price(product=product, current_only=True)
+    available = (
+        get_store_product_balance(get_object_or_404(Store, pk=store_id), product)
+        if store_id
+        else Decimal("0")
+    )
+    return JsonResponse({
+        "unit_price": f"{Decimal(str(price)):.2f}",
+        "available": str(available),
+    })
+
+
+@login_required(login_url="login")
+def invoice_create(request):
+    initial_store = getattr(request.user, "store", None)
+    recent_invoices = (
+        Invoice.objects.select_related("store")
+        .prefetch_related("lines__product")[:15]
+    )
+
+    if request.method == "POST":
+        header_form = InvoiceHeaderForm(request.POST, user=request.user)
+        line_formset = InvoiceLineFormSet(request.POST, prefix="lines")
+
+        if header_form.is_valid() and line_formset.is_valid():
+            store = header_form.cleaned_data["store"]
+            available_ids = {
+                item["id"] for item in get_available_products_for_store(store)
+            }
+
+            lines_data = []
+            stock_error = None
+
+            for form in line_formset:
+                if form.cleaned_data.get("DELETE"):
+                    continue
+
+                product = form.cleaned_data.get("product")
+                quantity = form.cleaned_data.get("quantity")
+                discount = form.cleaned_data.get("discount") or Decimal("0.00")
+
+                if product or quantity or discount:
+                    if not product or not quantity or quantity <= 0:
+                        stock_error = (
+                            "Each added line item must select a product and enter a quantity above 0."
+                        )
+                        break
+                    if discount < 0:
+                        stock_error = f"Discount for {product.product_name} cannot be negative."
+                        break
+                    if product.pk not in available_ids:
+                        stock_error = (
+                            f"{product.product_name} has no available balance in {store.store}."
+                        )
+                        break
+
+                    lines_data.append({
+                        "product": product,
+                        "quantity": quantity,
+                        "discount": discount,
+                    })
+
+            if stock_error:
+                messages.error(request, stock_error)
+            elif not lines_data:
+                messages.warning(request, "Please add at least one product line item.")
+            else:
+                try:
+                    invoice = create_customer_invoice(
+                        store=store,
+                        customer_name=header_form.cleaned_data["customer_name"],
+                        customer_phone=header_form.cleaned_data.get("customer_phone", ""),
+                        customer_email=header_form.cleaned_data.get("customer_email", ""),
+                        invoice_date=header_form.cleaned_data.get("invoice_date"),
+                        notes=header_form.cleaned_data.get("notes", ""),
+                        lines_data=lines_data,
+                        user=request.user,
+                    )
+                    messages.success(
+                        request,
+                        f"Invoice {invoice.invoice_number} created and synchronized with store sales & inventory.",
+                    )
+                    return redirect("inventory:invoice_detail", pk=invoice.pk)
+                except Exception as exc:
+                    messages.error(request, f"Could not create invoice: {exc}")
+        else:
+            messages.warning(request, "Please correct the highlighted invoice fields.")
+    else:
+        header_form = InvoiceHeaderForm(user=request.user)
+        line_formset = InvoiceLineFormSet(prefix="lines")
+
+    return render(
+        request,
+        "pages/invoice_form.html",
+        {
+            "header_form": header_form,
+            "line_formset": line_formset,
+            "recent_invoices": recent_invoices,
+            "active_store": initial_store,
+        },
+    )
+
+'''
+@login_required(login_url="login")
+def invoice_list(request):
+    invoices = Invoice.objects.select_related("store").prefetch_related("lines__product")
+    return render(request, "pages/invoice_list.html", {"invoices": invoices})
+    
+'''
+
+@login_required
+def invoice_list(request):
+    stores = Store.objects.order_by("store")
+    selected_store_id = (request.GET.get("store") or "").strip()
+    customer_query = (request.GET.get("customer") or "").strip()
+
+    start_dt, end_dt, clean_start, clean_end = parse_date_range(
+        request.GET.get("start_date"),
+        request.GET.get("end_date"),
+    )
+
+    invoices = get_filtered_invoices(
+        store_id=selected_store_id,
+        customer_query=customer_query,
+        start_dt=start_dt,
+        end_dt=end_dt,
+    )
+    totals = summarize_invoices(invoices)
+
+    return render(
+        request,
+        "pages/invoice_list.html",
+        {
+            "invoices": invoices,
+            "totals": totals,
+            "stores": stores,
+            "selected_store_id": selected_store_id,
+            "customer_query": customer_query,
+            "start_date": clean_start,
+            "end_date": clean_end,
+        },
+    )
+
+@login_required(login_url="login")
+def invoice_detail(request, pk):
+    invoice = get_object_or_404(
+        Invoice.objects.select_related("store", "created_by").prefetch_related(
+            "lines__product",
+            "lines__inventory_transaction",
+        ),
+        pk=pk,
+    )
+    return render(request, "pages/invoice_detail.html", {"invoice": invoice})
+
+@login_required
+def invoice_product_profit(request):
+    lines = (
+        InvoiceLine.objects.select_related(
+            "product",
+            "product__category",
+            "invoice",
+            "invoice__store",
+        )
+        .filter(invoice__status=Invoice.STATUS_ISSUED)
+    )
+
+    stores = Store.objects.order_by("store")
+    selected_store_id = (request.GET.get("store") or "").strip()
+    search_query = (request.GET.get("q") or "").strip()
+    start_dt, end_dt, clean_start, clean_end = parse_date_range(
+        request.GET.get("start_date"),
+        request.GET.get("end_date"),
+    )
+
+    if selected_store_id:
+        lines = lines.filter(invoice__store_id=selected_store_id)
+    if start_dt:
+        lines = lines.filter(invoice__invoice_date__gte=start_dt)
+    if end_dt:
+        lines = lines.filter(invoice__invoice_date__lte=end_dt)
+    if start_dt and end_dt and start_dt > end_dt:
+        lines = lines.none()
+
+    if search_query:
+        lines = lines.filter(
+            Q(product__product_name__icontains=search_query)
+            | Q(product__product_code__icontains=search_query)
+            | Q(product__category__category_name__icontains=search_query)
+        )
+
+    grouped = defaultdict(
+        lambda: {
+            "product_id_display": "—",
+            "product_category": "—",
+            "product_name": "",
+            "quantity_sold": Decimal("0.000"),
+            "cost_price": Decimal("0.00"),
+            "selling_price": Decimal("0.00"),
+            "discount": Decimal("0.00"),
+            "net_pay": Decimal("0.00"),
+            "profit": Decimal("0.00"),
+        }
+    )
+
+    for line in lines:
+        product = line.product
+        qty = Decimal(str(line.quantity or Decimal("0.000")))
+        line_cost = Decimal(str(line.total_cost or Decimal("0.00")))
+        line_gross = Decimal(str(line.gross_amount or Decimal("0.00")))
+        line_discount = Decimal(str(line.discount or Decimal("0.00")))
+        line_net = Decimal(str(line.net_line_total or Decimal("0.00")))
+        line_profit = Decimal(str(line.line_profit or Decimal("0.00")))
+
+        bucket = grouped[line.product_id]
+        bucket["product_id_display"] = getattr(product, "product_code", None) or str(product.pk)
+        bucket["product_category"] = (
+            getattr(getattr(product, "category", None), "category_name", None)
+            or str(getattr(product, "category", None) or "—")
+        )
+        bucket["product_name"] = getattr(product, "product_name", None) or str(product)
+        bucket["quantity_sold"] += qty
+        bucket["cost_price"] += line_cost
+        bucket["selling_price"] += line_gross
+        bucket["discount"] += line_discount
+        bucket["net_pay"] += line_net
+        bucket["profit"] += line_profit
+
+    product_rows = sorted(
+        grouped.values(),
+        key=lambda r: r["profit"],
+        reverse=True,
+    )
+
+    return render(
+        request,
+        "pages/invoice_product_profit.html",
+        {
+            "product_rows": product_rows,
+            "stores": stores,
+            "selected_store_id": selected_store_id,
+            "search_query": search_query,
+            "start_date": clean_start,
+            "end_date": clean_end,
+        },
+    )
+
+@login_required(login_url="login")
+@require_POST
+def invoice_delete(request, pk):
+    invoice = get_object_or_404(Invoice, pk=pk)
+    inv_num = invoice.invoice_number
+    try:
+        delete_customer_invoice(invoice)
+        messages.success(request, f"Invoice {inv_num} deleted and store stock balances recalculated.")
+    except Exception as exc:
+        messages.error(request, f"Unable to delete invoice {inv_num}: {exc}")
+    return redirect("inventory:invoice_list")
+
+'''
+@login_required
+def invoice_price_lookup(request):
+    product_id = request.GET.get("product_id")
+    if not product_id:
+        return JsonResponse({"unit_price": "0.00"})
+    product = get_object_or_404(Product, pk=product_id)
+    price = get_active_selling_price(product=product, current_only=True)
+    return JsonResponse({"unit_price": f"{Decimal(str(price)):.2f}"})
+
+'''
+
+@login_required(login_url="login")
+def daily_inventory_summary(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_daily_inventory_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    context = {
+        "rows": summary["rows"],
+        "totals": summary["totals"],
+        "stores": Store.objects.filter(is_active=True).order_by("store"),
+        "selected_store": store_id,
+        "q": q,
+        "start_date": summary["clean_start"],
+        "end_date": summary["clean_end"],
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/daily_inventory_summary_table.html", context)
+    return render(request, "pages/daily_inventory_summary.html", context)
+
+
+@login_required(login_url="login")
+def daily_sales_summary(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_daily_sales_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    context = {
+        "rows": summary["rows"],
+        "totals": summary["totals"],
+        "stores": Store.objects.filter(is_active=True).order_by("store"),
+        "selected_store": store_id,
+        "q": q,
+        "start_date": summary["clean_start"],
+        "end_date": summary["clean_end"],
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/daily_sales_summary_table.html", context)
+    return render(request, "pages/daily_sales_summary.html", context)
+
+@login_required(login_url="login")
+def inventory_movement(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_inventory_movement_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+
+    context = {
+        "rows": summary["rows"],
+        "totals": summary["totals"],
+        "stores": Store.objects.filter(is_active=True).order_by("store"),
+        "selected_store": store_id,
+        "q": q,
+        "start_date": summary["clean_start"],
+        "end_date": summary["clean_end"],
+        "start_date_display": summary["start_date_display"],
+        "today_date": summary["today_date"],
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/inventory_movement_table.html", context)
+    return render(request, "pages/inventory_movement.html", context)
+
+def healthcheck(request):
+    return redirect("inventory:inventory_store_list")

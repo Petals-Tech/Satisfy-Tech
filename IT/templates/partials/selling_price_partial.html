@@ -1,0 +1,83 @@
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <form method="post"
+        hx-post="{% url 'inventory:selling_price_manage' %}"
+        hx-target="#pricing-wrapper"
+        hx-swap="innerHTML"
+        class="bg-white rounded-lg shadow p-6 space-y-4 lg:col-span-1 overflow-hidden">
+    {% csrf_token %}
+
+    {% if success_message %}
+      <div class="rounded bg-green-100 border border-green-400 p-3 text-xs text-green-800">
+        {{ success_message }}
+      </div>
+    {% endif %}
+    {% if error_message %}
+      <div class="rounded bg-red-100 border border-red-400 p-3 text-xs text-red-800">
+        {{ error_message }}
+      </div>
+    {% endif %}
+
+    <div>
+      <label for="{{ form.product.id_for_label }}" class="block text-sm font-medium mb-1">Product</label>
+      {{ form.product }}
+      {% if form.product.errors %}
+        <p class="mt-1 text-xs text-red-600">{{ form.product.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="{{ form.product_selling_price.id_for_label }}" class="block text-sm font-medium mb-1">Selling Price</label>
+      {{ form.product_selling_price }}
+      {% if form.product_selling_price.errors %}
+        <p class="mt-1 text-xs text-red-600">{{ form.product_selling_price.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <div>
+      <label for="{{ form.valid_from.id_for_label }}" class="block text-sm font-medium mb-1">Valid From</label>
+      {{ form.valid_from }}
+      {% if form.valid_from.errors %}
+        <p class="mt-1 text-xs text-red-600">{{ form.valid_from.errors|striptags }}</p>
+      {% endif %}
+    </div>
+
+    <button type="submit"
+            class="w-full rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition cursor-pointer">
+      Save New Price Version
+    </button>
+  </form>
+
+  <div class="bg-white rounded-lg shadow p-6 lg:col-span-2 overflow-x-auto">
+    <h2 class="text-base font-semibold mb-4">Price History (All Stores)</h2>
+    <table class="min-w-full text-left text-sm">
+      <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
+        <tr>
+          <th class="py-2 px-3">Product</th>
+          <th class="py-2 px-3">Price</th>
+          <th class="py-2 px-3">Valid From</th>
+          <th class="py-2 px-3">Valid To</th>
+          <th class="py-2 px-3">Status</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        {% for row in price_history %}
+          <tr>
+            <td class="py-2 px-3">{{ row.product.product_id }} - {{ row.product.product_name }}</td>
+            <td class="py-2 px-3 font-semibold">{{ row.product_selling_price }}</td>
+            <td class="py-2 px-3 text-xs">{{ row.valid_from|date:"d/m/y H:i" }}</td>
+            <td class="py-2 px-3 text-xs">{{ row.valid_to|date:"d/m/y H:i"|default:"—" }}</td>
+            <td class="py-2 px-3 text-xs">
+              {% if row.is_current and row.is_active %}
+                <span class="rounded bg-green-100 text-green-800 px-2 py-0.5 font-medium">CURRENT</span>
+              {% else %}
+                <span class="rounded bg-gray-100 text-gray-700 px-2 py-0.5">CLOSED</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="py-4 text-center text-gray-500">No selling price records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

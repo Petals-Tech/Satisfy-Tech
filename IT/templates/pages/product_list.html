@@ -1,0 +1,164 @@
+{% extends "pages/base.html" %}
+{% block title %}Products{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-bold">Products</h1>
+  <div class="flex flex-wrap gap-2">
+    <input type="search"
+           name="q"
+           value="{{ q }}"
+           placeholder="Search ID or name..."
+           hx-get="{% url 'inventory:product_list' %}"
+           hx-trigger="keyup changed delay:300ms"
+           hx-target="#product-table"
+           hx-include="[name='category']"
+           class="rounded border border-gray-300 px-3 py-2 text-sm bg-white" />
+    <select name="category"
+            hx-get="{% url 'inventory:product_list' %}"
+            hx-trigger="change"
+            hx-target="#product-table"
+            hx-include="[name='q']"
+            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:"s" %}selected{% endif %}>
+          {{ cat.category }}
+        </option>
+      {% endfor %}
+    </select>
+    <a href="{% url 'inventory:product_create' %}"
+       class="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+      + New Product
+    </a>
+  </div>
+</div>
+
+<div id="product-table" class="bg-white rounded-lg shadow overflow-x-auto">
+  {% include "partials/product_table_partial.html" %}
+</div>
+
+<!-- Slide-Over Product Detail Panel (Populated via HTMX when Product Name is clicked) -->
+<div id="productDetailBackdrop" onclick="closeProductDetailPanel()" class="fixed inset-0 z-40 bg-slate-950/60 hidden"></div>
+<aside
+  id="productDetailDrawer"
+  class="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-200 overflow-y-auto p-6"
+>
+  <div id="productDetailPanel"></div>
+</aside>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let activeGalleryImages = [];
+  let currentProductImageIndex = 0;
+
+  function openProductDetailPanel() {
+    document.getElementById("productDetailBackdrop")?.classList.remove("hidden");
+    document.getElementById("productDetailDrawer")?.classList.remove("translate-x-full");
+  }
+
+  function closeProductDetailPanel() {
+    closeProductImageModal();
+    document.getElementById("productDetailBackdrop")?.classList.add("hidden");
+    document.getElementById("productDetailDrawer")?.classList.add("translate-x-full");
+  }
+
+  function syncProductImageUI(index) {
+    if (!activeGalleryImages.length) return;
+    currentProductImageIndex = ((index % activeGalleryImages.length) + activeGalleryImages.length) % activeGalleryImages.length;
+    const url = activeGalleryImages[currentProductImageIndex];
+
+    const mainImg = document.getElementById("detailMainImage");
+    if (mainImg) mainImg.src = url;
+
+    const modalImg = document.getElementById("lightboxActiveImage");
+    if (modalImg) modalImg.src = url;
+
+    const counter = document.getElementById("lightboxCounter");
+    if (counter) {
+      counter.textContent = `Image ${currentProductImageIndex + 1} of ${activeGalleryImages.length}`;
+    }
+
+    document.querySelectorAll(".detail-thumb-btn").forEach((btn, idx) => {
+      btn.classList.toggle("border-blue-600", idx === currentProductImageIndex);
+      btn.classList.toggle("opacity-75", idx !== currentProductImageIndex);
+    });
+
+    document.querySelectorAll(".lightbox-thumb-btn").forEach((btn, idx) => {
+      btn.classList.toggle("border-blue-600", idx === currentProductImageIndex);
+      btn.classList.toggle("opacity-70", idx !== currentProductImageIndex);
+    });
+  }
+
+  function selectProductThumbnail(idx) {
+    syncProductImageUI(idx);
+  }
+
+  function setProductImageIndex(idx) {
+    syncProductImageUI(idx);
+  }
+
+  function stepProductImage(delta) {
+    syncProductImageUI(currentProductImageIndex + delta);
+  }
+
+  function openProductImageModal(idx = 0) {
+    if (!activeGalleryImages.length) return;
+    syncProductImageUI(idx);
+    const modal = document.getElementById("productImageLightboxModal");
+    if (!modal) return;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeProductImageModal() {
+    const modal = document.getElementById("productImageLightboxModal");
+    if (!modal) return;
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  window.initProductImageGallery = function (container = document) {
+    const root = container.querySelector ? container.querySelector("#productDetailsRoot") : document.getElementById("productDetailsRoot");
+    currentProductImageIndex = 0;
+    if (root && root.dataset.productImages) {
+      try {
+        activeGalleryImages = JSON.parse(root.dataset.productImages);
+      } catch (e) {
+        activeGalleryImages = [];
+      }
+    } else {
+      activeGalleryImages = [];
+    }
+    syncProductImageUI(0);
+  };
+
+  document.addEventListener("keydown", function (event) {
+    const modal = document.getElementById("productImageLightboxModal");
+    const isModalOpen = modal && !modal.classList.contains("hidden");
+    if (isModalOpen) {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepProductImage(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        stepProductImage(1);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeProductImageModal();
+      }
+      return;
+    }
+    if (event.key === "Escape") {
+      closeProductDetailPanel();
+    }
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    if (event.target && event.target.id === "productDetailPanel") {
+      window.initProductImageGallery(event.target);
+    }
+  });
+</script>
+{% endblock %}

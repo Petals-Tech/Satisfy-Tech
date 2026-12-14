@@ -1,0 +1,78 @@
+{% extends "pages/base.html" %}
+{% block title %}Daily Inventory Transaction Summary{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Daily Inventory Transaction Summary</h1>
+    <p class="text-xs text-slate-500 mt-1">
+      Grouped by Date then Product across all stores (filterable by Store, Product Name, and Date Range)
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2" id="inv-summary-filters">
+    <select
+      name="store"
+      hx-get="{% url 'inventory:daily_inventory_summary' %}"
+      hx-trigger="change"
+      hx-target="#daily-inventory-summary-table"
+      hx-include="#inv-summary-filters"
+      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+      <option value="">All Stores</option>
+      {% for st in stores %}
+        <option value="{{ st.pk }}" {% if selected_store == st.pk|stringformat:"s" %}selected{% endif %}>
+          {{ st.store }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <input
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="Search product name or ID..."
+      hx-get="{% url 'inventory:daily_inventory_summary' %}"
+      hx-trigger="keyup changed delay:300ms, search"
+      hx-target="#daily-inventory-summary-table"
+      hx-include="#inv-summary-filters"
+      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+    />
+
+    <input
+      type="date"
+      name="start_date"
+      value="{{ start_date }}"
+      aria-label="Start Date"
+      hx-get="{% url 'inventory:daily_inventory_summary' %}"
+      hx-trigger="change"
+      hx-target="#daily-inventory-summary-table"
+      hx-include="#inv-summary-filters"
+      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+    />
+
+    <input
+      type="date"
+      name="end_date"
+      value="{{ end_date }}"
+      aria-label="End Date"
+      hx-get="{% url 'inventory:daily_inventory_summary' %}"
+      hx-trigger="change"
+      hx-target="#daily-inventory-summary-table"
+      hx-include="#inv-summary-filters"
+      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+    />
+
+    <a
+      href="{% url 'inventory:daily_inventory_summary' %}"
+      class="rounded border border-gray-300 bg-white px-3 py-2 text-xs font-medium hover:bg-gray-50 transition"
+    >
+      Reset
+    </a>
+  </div>
+</div>
+
+<div id="daily-inventory-summary-table" class="bg-white rounded-lg shadow overflow-x-auto">
+  {% include "partials/daily_inventory_summary_table.html" %}
+</div>
+{% endblock %}

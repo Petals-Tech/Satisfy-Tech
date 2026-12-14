@@ -1,0 +1,11 @@
+<div class="flex items-center justify-between mb-4">
+  <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Product Overview</span>
+  <button
+    type="button"
+    onclick="closeProductDetailPanel()"
+    class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+  >
+    Close &times;
+  </button>
+</div>
+{% include "partials/product_detail_content.html" %}

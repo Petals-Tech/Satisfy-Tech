@@ -1,0 +1,250 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Satisfy Global Enterprises</title>
+
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- SVG Favicon: Satisfy Global Enterprises 64x64 Square Mark -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sgeBgGrad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231e40af'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3ClinearGradient id='sgeAccentGrad' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23fbbf24'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='url(%23sgeBgGrad)'/%3E%3Cellipse cx='32' cy='32' rx='22' ry='10' transform='rotate(-24 32 32)' fill='none' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='2'/%3E%3Cpath d='M39.5 21.5c0-3.2-3.1-5.5-7.5-5.5-4.6 0-7.8 2.4-7.8 5.8 0 3.3 2.8 4.8 8.3 6.1 5.6 1.3 8.3 3.2 8.3 7.1 0 4.2-3.7 7-8.9 7-4.8 0-8.4-2.1-9.3-5.6' fill='none' stroke='%23ffffff' stroke-width='4.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='47.5' cy='16.5' r='4.5' fill='url(%23sgeAccentGrad)'/%3E%3C/svg%3E"
+  />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tw-elements@2.0.0/dist/css/tw-elements.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js" crossorigin="anonymous"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: { sans: ["Inter", "sans-serif"] },
+        },
+      },
+    };
+  </script>
+</head>
+
+<body class="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col justify-between p-4 antialiased transition-colors duration-200" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="w-full max-w-md mx-auto flex justify-end pt-1">
+    <button
+      id="themeToggle"
+      type="button"
+      onclick="toggleTheme()"
+      class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-amber-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+      aria-label="Toggle dark theme"
+    >
+      <i id="themeIcon" class="fas fa-moon"></i>
+    </button>
+  </div>
+
+  <main class="w-full max-w-md mx-auto my-auto">
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg p-6 sm:p-8 space-y-6">
+      <div class="text-center space-y-2">
+        <!-- SVG Logo Mark: Satisfy Global Enterprises 64x64 Square Mark -->
+        <div class="mx-auto w-14 h-14 rounded-xl bg-blue-600/10 dark:bg-blue-500/15 flex items-center justify-center shadow-inner">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 64 64"
+            width="44"
+            height="44"
+            role="img"
+            aria-label="Satisfy Global Enterprises Icon"
+          >
+            <defs>
+              <linearGradient id="sgeBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1e40af" />
+                <stop offset="100%" stop-color="#0284c7" />
+              </linearGradient>
+              <linearGradient id="sgeAccentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="100%" stop-color="#fbbf24" />
+              </linearGradient>
+            </defs>
+
+            <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#sgeBgGrad)" />
+
+            <ellipse
+              cx="32"
+              cy="32"
+              rx="22"
+              ry="10"
+              transform="rotate(-24 32 32)"
+              fill="none"
+              stroke="#ffffff"
+              stroke-opacity="0.28"
+              stroke-width="2"
+            />
+
+            <path
+              d="M39.5 21.5c0-3.2-3.1-5.5-7.5-5.5-4.6 0-7.8 2.4-7.8 5.8 0 3.3 2.8 4.8 8.3 6.1 5.6 1.3 8.3 3.2 8.3 7.1 0 4.2-3.7 7-8.9 7-4.8 0-8.4-2.1-9.3-5.6"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="4.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+
+            <circle cx="47.5" cy="16.5" r="4.5" fill="url(#sgeAccentGrad)" />
+          </svg>
+        </div>
+
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">Satisfy Global Enterprises</h1>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          Satisfy Global Enterprises &bull; Multi-Store Inventory &amp; Sales System
+        </p>
+      </div>
+
+      {% if messages %}
+        <div class="space-y-2">
+          {% for msg in messages %}
+            <div class="rounded-lg px-3.5 py-2.5 text-xs font-medium flex items-start gap-2 {% if msg.tags == 'error' or msg.tags == 'warning' %}bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30{% else %}bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30{% endif %}">
+              <i class="fas {% if msg.tags == 'error' or msg.tags == 'warning' %}fa-triangle-exclamation mt-0.5{% else %}fa-circle-check mt-0.5{% endif %}"></i>
+              <span>{{ msg }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form
+        method="post"
+        action="{% url 'login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}"
+        data-gated-form="true"
+        class="space-y-4 text-sm"
+      >
+        {% csrf_token %}
+        {% if request.GET.next %}
+          <input type="hidden" name="next" value="{{ request.GET.next }}" />
+        {% endif %}
+
+        <div>
+          <label for="id_username" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            Email Address <span class="text-rose-500">*</span>
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <i class="fas fa-envelope text-xs"></i>
+            </span>
+            <input
+              type="email"
+              name="username"
+              id="id_username"
+              autocomplete="email"
+              required
+              placeholder="Enter your email address"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 pl-9 pr-3 py-2 text-sm focus:border-blue-600 dark:focus:border-amber-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="id_password" class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            Password <span class="text-rose-500">*</span>
+          </label>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+              <i class="fas fa-lock text-xs"></i>
+            </span>
+            <input
+              type="password"
+              name="password"
+              id="id_password"
+              autocomplete="current-password"
+              required
+              placeholder="Enter your password"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 pl-9 pr-10 py-2 text-sm focus:border-blue-600 dark:focus:border-amber-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility('id_password', this)"
+              class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              aria-label="Toggle password visibility"
+            >
+              <i class="fas fa-eye text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          data-submit-btn="true"
+          disabled
+          class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-medium text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+        >
+          <i class="fas fa-right-to-bracket"></i>
+          <span>Sign In</span>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="text-center text-xs text-slate-500 dark:text-slate-400 py-2">
+    Satisfy Global Enterprises &bull; Multi-Store Inventory &amp; Sales System
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/tw-elements@2.0.0/dist/js/tw-elements.umd.min.js"></script>
+  <script>
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const iconEl = document.getElementById("themeIcon");
+      const isDark = htmlEl.classList.toggle("dark");
+      htmlEl.classList.toggle("light", !isDark);
+      localStorage.setItem("satisfyInventoryTheme", isDark ? "dark" : "light");
+      if (iconEl) iconEl.className = isDark ? "fas fa-sun" : "fas fa-moon";
+    }
+
+    function applySavedTheme() {
+      const saved = localStorage.getItem("satisfyInventoryTheme");
+      const htmlEl = document.documentElement;
+      const iconEl = document.getElementById("themeIcon");
+      if (saved === "dark") {
+        htmlEl.classList.add("dark");
+        htmlEl.classList.remove("light");
+        if (iconEl) iconEl.className = "fas fa-sun";
+      }
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon = btn ? btn.querySelector("i") : null;
+      if (!input) return;
+      const isPassword = input.type === "password";
+      input.type = isPassword ? "text" : "password";
+      if (icon) icon.className = isPassword ? "fas fa-eye-slash text-xs" : "fas fa-eye text-xs";
+    }
+
+    function bindGatedForms() {
+      document.querySelectorAll('form[data-gated-form="true"]').forEach((form) => {
+        const submitBtn = form.querySelector('[data-submit-btn="true"]');
+        if (!submitBtn) return;
+
+        const requiredInputs = Array.from(form.querySelectorAll("input, select, textarea")).filter(
+          (el) => el.hasAttribute("required") && !el.disabled
+        );
+
+        const updateState = () => {
+          const allFilled = requiredInputs.every((el) => (el.value || "").trim() !== "");
+          submitBtn.disabled = !allFilled;
+        };
+
+        updateState();
+        requiredInputs.forEach((el) => {
+          el.addEventListener("input", updateState);
+          el.addEventListener("change", updateState);
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      applySavedTheme();
+      bindGatedForms();
+    });
+  </script>
+</body>
+</html>

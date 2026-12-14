@@ -1,0 +1,11 @@
+{% extends "pages/base.html" %}
+{% load humanize %}
+
+{% block title %}Inventory Transaction{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-bold mb-6">Record Inventory / Sales Transaction</h1>
+<div id="txn-wrapper">
+  {% include "partials/transaction_form_partial.html" %}
+</div>
+{% endblock %}

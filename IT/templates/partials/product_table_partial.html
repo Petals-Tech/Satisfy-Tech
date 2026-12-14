@@ -1,0 +1,51 @@
+<table class="min-w-full text-left text-sm">
+  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
+    <tr>
+      <th class="py-3 px-4">Product ID</th>
+      <th class="py-3 px-4">Product Name</th>
+      <th class="py-3 px-4">Category</th>
+      <th class="py-3 px-4">Properties</th>
+      <th class="py-3 px-4">Images</th>
+      <th class="py-3 px-4 text-right">Actions</th>
+    </tr>
+  </thead>
+  <tbody class="divide-y">
+    {% for p in products %}
+      <tr>
+        <td class="py-3 px-4 font-mono text-xs">{{ p.product_id }}</td>
+        <td class="py-3 px-4 font-medium">
+          <a
+            href="{% url 'inventory:product_detail' p.pk %}"
+            hx-get="{% url 'inventory:product_detail' p.pk %}"
+            hx-target="#productDetailPanel"
+            hx-swap="innerHTML"
+            onclick="openProductDetailPanel()"
+            class="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+          >
+            {{ p.product_name }}
+          </a>
+        </td>
+        <td class="py-3 px-4">{{ p.category.category }}</td>
+        <td class="py-3 px-4 text-xs">
+          {% for prop in p.properties.all %}
+            <span class="inline-block bg-gray-100 rounded px-2 py-0.5 mr-1 mb-1">
+              {{ prop.property_name }}: {{ prop.property_value }}
+            </span>
+          {% empty %}
+            <span class="text-gray-400">None</span>
+          {% endfor %}
+        </td>
+        <td class="py-3 px-4">{{ p.images.count }}/5</td>
+        <td class="py-3 px-4 text-right">
+          <a href="{% url 'inventory:product_edit' p.pk %}" class="text-blue-600 hover:underline text-xs font-medium">
+            Edit
+          </a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr>
+        <td colspan="6" class="py-6 text-center text-gray-500">No products found.</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

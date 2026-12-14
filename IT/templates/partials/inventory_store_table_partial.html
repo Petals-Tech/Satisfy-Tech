@@ -1,0 +1,28 @@
+<table class="min-w-full text-left text-sm">
+  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
+    <tr>
+      <th class="py-3 px-4">Product ID</th>
+      <th class="py-3 px-4">Product Name</th>
+      <th class="py-3 px-4">Category</th>
+      <th class="py-3 px-4">Product Store</th>
+      <th class="py-3 px-4 text-right">Balance</th>
+    </tr>
+  </thead>
+  <tbody class="divide-y">
+    {% for item in balances %}
+      <tr>
+        <td class="py-3 px-4 font-mono text-xs">{{ item.product.product_id }}</td>
+        <td class="py-3 px-4 font-medium">{{ item.product.product_name }}</td>
+        <td class="py-3 px-4">{{ item.product.category.category }}</td>
+        <td class="py-3 px-4">{{ item.product_store.store }}</td>
+        <td class="py-3 px-4 text-right font-bold {% if item.balance <= 0 %}text-red-600{% else %}text-green-700{% endif %}">
+          {{ item.balance }}
+        </td>
+      </tr>
+    {% empty %}
+      <tr>
+        <td colspan="5" class="py-6 text-center text-gray-500">No inventory balance records found.</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>

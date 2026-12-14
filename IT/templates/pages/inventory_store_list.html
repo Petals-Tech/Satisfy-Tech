@@ -1,0 +1,36 @@
+{% extends "pages/base.html" %}
+{% block title %}Store Inventory Balances{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <h1 class="text-2xl font-bold">Store Inventory Balances</h1>
+  <div class="flex flex-wrap gap-2">
+    <input type="search"
+           name="q"
+           value="{{ q }}"
+           placeholder="Search product ID or name..."
+           hx-get="{% url 'inventory:inventory_store_list' %}"
+           hx-trigger="keyup changed delay:300ms"
+           hx-target="#store-balance-table"
+           hx-include="[name='store']"
+           class="rounded border border-gray-300 px-3 py-2 text-sm bg-white" />
+    <select name="store"
+            hx-get="{% url 'inventory:inventory_store_list' %}"
+            hx-trigger="change"
+            hx-target="#store-balance-table"
+            hx-include="[name='q']"
+            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white">
+      <option value="">All Accessible Stores</option>
+      {% for s in stores %}
+        <option value="{{ s.pk }}" {% if selected_store == s.pk|stringformat:"s" %}selected{% endif %}>
+          {{ s.store }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div id="store-balance-table" class="bg-white rounded-lg shadow overflow-x-auto">
+  {% include "partials/inventory_store_table_partial.html" %}
+</div>
+{% endblock %}

@@ -171,18 +171,19 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Add your production domain(s) here
-'''
+
 CSRF_TRUSTED_ORIGINS = [
-    'https://sel-hris-portal.vercel.app',
+    'http://162.35.27.161',
     # Add any other custom domains you might use
 ]
 
-'''
+USE_HTTPS = config('USE_HTTPS', default=False, cast=bool)
+SESSION_COOKIE_SECURE = USE_HTTPS
+CSRF_COOKIE_SECURE = USE_HTTPS
 
 # If you are using HTTPS on Vercel (which you are), ensure these are also set:
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-SESSION_COOKIE_SECURE = True
-CSRF_COOKIE_SECURE = True
+
 
 CSRF_FAILURE_VIEW = 'access.views.csrf_failure'
 

@@ -6,4 +6,38 @@
 <div id="cost-pricing-wrapper">
   {% include "partials/cost_price_partial.html" %}
 </div>
+<script>
+  function clearScd2FormFields(form) {
+    form.querySelectorAll("input:not([type='hidden']):not([name='csrfmiddlewaretoken']), select, textarea").forEach((el) => {
+      if (el.tagName === "SELECT") {
+        el.selectedIndex = 0;
+      } else {
+        el.value = "";
+      }
+    });
+  }
+
+  document.body.addEventListener("submit", function (event) {
+    const form = event.target.closest("form[data-scd2-form]");
+    if (!form) return;
+
+    const btn = form.querySelector("button[type='submit']");
+    if (btn) {
+      btn.disabled = true;
+    }
+
+    // Defer clearing until after HTMX / browser snapshots form inputs for submission
+    setTimeout(() => clearScd2FormFields(form), 0);
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function (event) {
+    event.target.querySelectorAll("form[data-scd2-form]").forEach((form) => {
+      const btn = form.querySelector("button[type='submit']");
+      if (btn) {
+        btn.disabled = false;
+      }
+      clearScd2FormFields(form);
+    });
+  });
+</script>
 {% endblock %}

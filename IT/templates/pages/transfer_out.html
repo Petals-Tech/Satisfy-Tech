@@ -1,0 +1,59 @@
+{% extends "pages/base.html" %}
+
+{% block title %}Out-Transfer Products — Satisfy Global Enterprises{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+        Out-Transfer Products
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        Transfer multiple items between stores and automatically record out-transfer stock deductions
+      </p>
+    </div>
+
+    <a
+      href="{% url 'inventory:transfer_receive_list' %}"
+      class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+    >
+      Incoming Transfers
+    </a>
+  </div>
+
+  <div id="transfer-out-wrapper" class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    {% include "partials/transfer_out_form.html" %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function addTransferRow() {
+    const container = document.getElementById("transfer-item-rows");
+    if (!container) return;
+    const rows = container.querySelectorAll(".transfer-item-row");
+    const firstRow = rows[0];
+    if (!firstRow) return;
+
+    const clone = firstRow.cloneNode(true);
+    clone.querySelectorAll("select").forEach((sel) => {
+      sel.selectedIndex = 0;
+    });
+    clone.querySelectorAll("input").forEach((inp) => {
+      inp.value = "";
+    });
+    container.appendChild(clone);
+  }
+
+  function removeTransferRow(btn) {
+    const container = document.getElementById("transfer-item-rows");
+    if (!container) return;
+    const rows = container.querySelectorAll(".transfer-item-row");
+    if (rows.length > 1) {
+      btn.closest(".transfer-item-row").remove();
+    }
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "pages/base.html" %}
+
+{% block title %}Incoming Transfers — Satisfy Global Enterprises{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+        Incoming Transfers (Receiving Store)
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        Review and receive items transferred from sending stores
+      </p>
+    </div>
+
+    <a
+      href="{% url 'inventory:transfer_out_create' %}"
+      class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-sm transition"
+    >
+      + New Out-Transfer
+    </a>
+  </div>
+
+  <form
+    method="get"
+    class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center gap-3 text-xs sm:text-sm"
+  >
+    <select
+      name="store"
+      class="rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+    >
+      <option value="">All Receiving Stores</option>
+      {% for s in stores %}
+        <option value="{{ s.pk }}" {% if selected_store_id == s.pk|stringformat:"s" %}selected{% endif %}>
+          {{ s.store }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <div class="flex items-center gap-2">
+      <label class="text-xs font-medium text-slate-600">From:</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+    </div>
+
+    <div class="flex items-center gap-2">
+      <label class="text-xs font-medium text-slate-600">To:</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+    </div>
+
+    <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer">
+      Filter
+    </button>
+    <a href="{% url 'inventory:transfer_receive_list' %}" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+      Reset
+    </a>
+  </form>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-slate-200">
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Transfer ID</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Sending Store</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Receiving Store</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Date</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs">Status</th>
+            <th class="py-3 px-3 font-semibold uppercase text-xs text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for t in transfers %}
+            <tr>
+              <td class="py-3 px-3 font-semibold text-blue-600">{{ t.transfer_id }}</td>
+              <td class="py-3 px-3">{{ t.pickup_station.store }}</td>
+              <td class="py-3 px-3">{{ t.destination_station.store }}</td>
+              <td class="py-3 px-3 whitespace-nowrap">{{ t.created_at|date:"d/m/Y H:i" }}</td>
+              <td class="py-3 px-3">
+                <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-800">
+                  {{ t.get_status_display }}
+                </span>
+              </td>
+              <td class="py-3 px-3 text-right">
+                <a
+                  href="{% url 'inventory:transfer_receive_detail' t.pk %}"
+                  class="inline-block rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-semibold text-white transition"
+                >
+                  Receive Items
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="6" class="py-10 text-center text-slate-500">
+                No transfer orders match the selected filters.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

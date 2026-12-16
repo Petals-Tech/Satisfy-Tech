@@ -7,6 +7,7 @@ from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth import get_user_model
 from django.views.decorators.http import require_POST
@@ -809,6 +810,193 @@ def inventory_movement(request):
     if request.headers.get("HX-Request"):
         return render(request, "partials/inventory_movement_table.html", context)
     return render(request, "pages/inventory_movement.html", context)
+
+@login_required(login_url="login")
+def transfer_out_create(request):
+    success_message = None
+    error_message = None
+
+    if request.method == "POST":
+        transfer_form = OutTransferOrderForm(request.POST, user=request.user)
+        item_form = OutTransferItemForm()
+
+        product_ids = request.POST.getlist("product")
+        quantities = request.POST.getlist("transfer_quantity")
+
+        items_data = []
+        parse_error = None
+        for p_id, qty_raw in zip(product_ids, quantities):
+            p_id = (p_id or "").strip()
+            qty_raw = (qty_raw or "").strip()
+            if not p_id and not qty_raw:
+                continue
+            if not p_id or not qty_raw:
+                parse_error = "Each item row must have both a product and a quantity."
+                break
+            try:
+                product = Product.objects.get(pk=p_id)
+                qty_val = int(qty_raw)
+            except (Product.DoesNotExist, ValueError):
+                parse_error = "Invalid product or whole-number quantity entered in transfer lines."
+                break
+            items_data.append({"product": product, "transfer_quantity": qty_val})
+
+        if parse_error:
+            error_message = parse_error
+        elif transfer_form.is_valid():
+            try:
+                transfer_order = create_out_transfer(
+                    pickup_station=transfer_form.cleaned_data["pickup_station"],
+                    destination_station=transfer_form.cleaned_data["destination_station"],
+                    items_data=items_data,
+                    user=request.user,
+                )
+                success_message = (
+                    f"Out-transfer {transfer_order.transfer_id} shipped from "
+                    f"{transfer_order.pickup_station.store} to {transfer_order.destination_station.store}."
+                )
+                transfer_form = OutTransferOrderForm(user=request.user)
+                item_form = OutTransferItemForm()
+            except (ValidationError, PermissionDenied) as exc:
+                error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        else:
+            error_message = "Please fix the transfer details above."
+
+        context = {
+            "transfer_form": transfer_form,
+            "item_form": item_form,
+            "success_message": success_message,
+            "error_message": error_message,
+        }
+        if request.headers.get("HX-Request"):
+            return render(request, "partials/transfer_out_form.html", context)
+        return render(request, "pages/transfer_out.html", context)
+
+    transfer_form = OutTransferOrderForm(user=request.user)
+    item_form = OutTransferItemForm()
+    return render(
+        request,
+        "pages/transfer_out.html",
+        {
+            "transfer_form": transfer_form,
+            "item_form": item_form,
+            "success_message": success_message,
+            "error_message": error_message,
+        },
+    )
+
+
+@login_required(login_url="login")
+def transfer_receive_list(request):
+    stores = Store.objects.filter(is_active=True).order_by("store")
+    selected_store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    start_dt, end_dt, clean_start, clean_end = parse_date_range(
+        request.GET.get("start_date"),
+        request.GET.get("end_date"),
+    )
+
+    transfers = (
+        TransferOrder.objects.select_related(
+            "pickup_station",
+            "destination_station",
+            "prepared_by",
+            "approved_by",
+        )
+        .prefetch_related("items__product")
+        .order_by("-created_at", "-id")
+    )
+
+    if selected_store_id:
+        transfers = transfers.filter(destination_station_id=selected_store_id)
+    if start_dt:
+        transfers = transfers.filter(created_at__gte=start_dt)
+    if end_dt:
+        transfers = transfers.filter(created_at__lte=end_dt)
+    if start_dt and end_dt and start_dt > end_dt:
+        transfers = transfers.none()
+
+    return render(
+        request,
+        "pages/transfer_receive_list.html",
+        {
+            "transfers": transfers,
+            "stores": stores,
+            "selected_store_id": selected_store_id,
+            "start_date": clean_start,
+            "end_date": clean_end,
+        },
+    )
+
+
+@login_required(login_url="login")
+def transfer_receive_detail(request, transfer_id: int):
+    transfer = get_object_or_404(
+        TransferOrder.objects.select_related(
+            "pickup_station",
+            "destination_station",
+            "prepared_by",
+            "approved_by",
+        ).prefetch_related("items__product"),
+        pk=transfer_id,
+    )
+    return render(request, "pages/transfer_receive_detail.html", {"transfer": transfer})
+
+
+@login_required(login_url="login")
+def process_transfer_item(request, item_id: int):
+    if request.method != "POST":
+        return HttpResponseBadRequest("POST required.")
+
+    raw_qty = (request.POST.get("received_qty") or "").strip()
+    discrepancy_note = (request.POST.get("discrepancy_reason") or "").strip()
+
+    try:
+        received_qty = int(raw_qty)
+    except ValueError:
+        return HttpResponse(
+            "<span class='text-xs font-medium text-rose-600'>Invalid quantity</span>",
+            status=400,
+        )
+
+    try:
+        line_item = receive_transfer_item(
+            line_item_id=item_id,
+            received_qty=received_qty,
+            discrepancy_note=discrepancy_note,
+            user=request.user,
+        )
+    except (ValidationError, PermissionDenied) as exc:
+        msg = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+        return HttpResponse(
+            f"<span class='text-xs font-medium text-rose-600'>{msg}</span>",
+            status=400,
+        )
+
+    return render(request, "partials/transfer_receive_row_status.html", {"item": line_item})
+
+
+@login_required(login_url="login")
+def live_variance_calc(request, item_id: int):
+    line_item = get_object_or_404(TransferLineItem, pk=item_id)
+    raw_qty = (request.GET.get("received_qty") or "").strip()
+    try:
+        received_qty = int(raw_qty)
+    except ValueError:
+        received_qty = 0
+
+    variance_qty, reason = compute_transfer_variance(line_item.transfer_quantity, received_qty)
+
+    return render(
+        request,
+        "partials/transfer_live_variance.html",
+        {
+            "item": line_item,
+            "variance_qty": variance_qty,
+            "reason": reason,
+        },
+    )
+
+
 
 def healthcheck(request):
     return redirect("inventory:inventory_store_list")

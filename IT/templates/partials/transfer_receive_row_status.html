@@ -1,0 +1,23 @@
+<div class="space-y-0.5 text-xs">
+  {% if item.status == "ACCEPTED_DISCREPANCY" %}
+    <span class="inline-block rounded-full bg-amber-100 text-amber-800 px-2.5 py-0.5 font-semibold">
+      Accepted - Discrepancy
+    </span>
+    <div class="text-slate-600">
+      Received: <strong>{{ item.received_quantity }}</strong> · Variance: <strong>{{ item.variance_quantity }}</strong> ({{ item.discrepancy_reason }})
+    </div>
+  {% else %}
+    <span class="inline-block rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-semibold">
+      Accepted - Full
+    </span>
+    <div class="text-slate-600">
+      Received: <strong>{{ item.received_quantity }}</strong>
+    </div>
+  {% endif %}
+  {% if item.outbound_txn_id %}
+    <div class="font-mono text-[11px] text-slate-400">OUT Txn: {{ item.outbound_txn_id }}</div>
+  {% endif %}
+  {% if item.inbound_txn_id %}
+    <div class="font-mono text-[11px] text-slate-400">IN Txn: {{ item.inbound_txn_id }}</div>
+  {% endif %}
+</div>

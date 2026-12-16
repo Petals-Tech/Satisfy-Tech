@@ -281,3 +281,87 @@ InvoiceLineFormSet = formset_factory(
     extra=1,
     can_delete=True,
 )
+
+class OutTransferOrderForm(forms.ModelForm):
+    class Meta:
+        model = TransferOrder
+        fields = ["pickup_station", "destination_station"]
+        widgets = {
+            "pickup_station": forms.Select(
+                attrs={
+                    "class": "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm focus:border-blue-600 focus:outline-none"
+                }
+            ),
+            "destination_station": forms.Select(
+                attrs={
+                    "class": "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm focus:border-blue-600 focus:outline-none"
+                }
+            ),
+        }
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        active_stores = Store.objects.filter(is_active=True).order_by("store")
+        self.fields["pickup_station"].queryset = active_stores
+        self.fields["destination_station"].queryset = active_stores
+
+        if user is not None and not can_switch_stores(user) and getattr(user, "store_id", None):
+            self.fields["pickup_station"].initial = user.store_id
+
+    def clean(self):
+        cleaned_data = super().clean()
+        pickup = cleaned_data.get("pickup_station")
+        dest = cleaned_data.get("destination_station")
+        if pickup and dest and pickup.pk == dest.pk:
+            raise forms.ValidationError("Sending store and destination store cannot be the same.")
+        return cleaned_data
+
+
+class OutTransferItemForm(forms.Form):
+    product = forms.ModelChoiceField(
+        queryset=Product.objects.order_by("product_name"),
+        required=True,
+        widget=forms.Select(
+            attrs={
+                "name": "product",
+                "class": "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm focus:border-blue-600 focus:outline-none",
+            }
+        ),
+    )
+    transfer_quantity = forms.IntegerField(
+        min_value=1,
+        required=True,
+        widget=forms.NumberInput(
+            attrs={
+                "name": "transfer_quantity",
+                "step": "1",
+                "min": "1",
+                "placeholder": "0",
+                "class": "w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm focus:border-blue-600 focus:outline-none",
+            }
+        ),
+    )
+
+
+class ReceiveTransferItemForm(forms.Form):
+    received_qty = forms.IntegerField(
+        min_value=0,
+        required=True,
+        widget=forms.NumberInput(
+            attrs={
+                "step": "1",
+                "min": "0",
+                "class": "w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs focus:border-blue-600 focus:outline-none",
+            }
+        ),
+    )
+    discrepancy_reason = forms.CharField(
+        required=False,
+        max_length=255,
+        widget=forms.TextInput(
+            attrs={
+                "placeholder": "Discrepancy note (optional)",
+                "class": "w-44 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs focus:border-blue-600 focus:outline-none",
+            }
+        ),
+    )

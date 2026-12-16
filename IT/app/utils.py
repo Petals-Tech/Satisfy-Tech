@@ -267,3 +267,26 @@ def resolve_report_store_filter(request, requested_store_id: str | None):
         if getattr(request.user, "store_id", None):
             return str(request.user.store_id)
     return store_id
+
+def compute_transfer_variance(transfer_qty: int, received_qty: int) -> tuple[int, str]:
+    """
+    Returns (variance_qty, reason) for a transfer line item:
+      - variance_qty < 0 -> 'Shortage'
+      - variance_qty > 0 -> 'Overage'
+      - variance_qty == 0 -> 'None'
+    """
+    sent = int(transfer_qty or 0)
+    received = int(received_qty or 0)
+    variance = received - sent
+    if variance < 0:
+        return variance, "Shortage"
+    if variance > 0:
+        return variance, "Overage"
+    return 0, "None"
+
+
+def get_transfer_available_products(store: Store | None):
+    """
+    Returns products with available stock > 0 in `store` for out-transfer selection.
+    """
+    return get_available_products_for_store(store)

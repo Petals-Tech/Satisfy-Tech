@@ -30,5 +30,28 @@ urlpatterns = [
     path("reports/daily-inventory/", views.daily_inventory_summary, name="daily_inventory_summary"),
     path("reports/daily-sales/", views.daily_sales_summary, name="daily_sales_summary"),
     path("reports/inventory-movement/", views.inventory_movement, name="inventory_movement"),
+    
+    # Out-Transfer (Sending Store)
+    path("transfers/out/", views.transfer_out_create, name="transfer_out_create"),
+
+    # Incoming Transfers (Receiving Store)
+    path("transfers/receive/", views.transfer_receive_list, name="transfer_receive_list"),
+    path(
+        "transfers/receive/<int:transfer_id>/",
+        views.transfer_receive_detail,
+        name="transfer_receive_detail",
+    ),
+
+    # Line-Item Receiving & Live Variance (HTMX)
+    path(
+        "transfers/items/<int:item_id>/receive/",
+        views.process_transfer_item,
+        name="process_transfer_item",
+    ),
+    path(
+        "transfers/items/<int:item_id>/variance/",
+        views.live_variance_calc,
+        name="live_variance_calc",
+    ),
 
 ]

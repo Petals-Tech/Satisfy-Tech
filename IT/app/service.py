@@ -189,16 +189,10 @@ def set_selling_price_scd2(
     requested_store: Store | None = None,
     valid_from=None,
 ) -> SellingPriceSCD2:
-    """
-    Creates a new active current `SellingPriceSCD2` record for `product` across
-    all stores and closes any prior current price for `product` using `valid_from`.
-    """
     effective_from = valid_from or timezone.now()
-    #store_ref = requested_store or getattr(user, "store", None)
 
     with transaction.atomic():
         record = SellingPriceSCD2(
-            #store=store_ref,
             product=product,
             product_selling_price=product_selling_price,
             valid_from=effective_from,
@@ -208,9 +202,10 @@ def set_selling_price_scd2(
             approved_by=user,
             approved_date=effective_from,
         )
-        record.full_clean()
+        record.clean()
         record.save()
-        return 
+        return record
+
 
 def set_cost_price_scd2(
     *,
@@ -220,10 +215,6 @@ def set_cost_price_scd2(
     requested_store: Store | None = None,
     valid_from=None,
 ) -> CostPriceSCD2:
-    """
-    Creates a new active current `CostPriceSCD2` record for `product` across
-    all stores and closes any prior current cost price for `product` using `valid_from`.
-    """
     effective_from = valid_from or timezone.now()
 
     with transaction.atomic():
@@ -237,7 +228,7 @@ def set_cost_price_scd2(
             approved_by=user,
             approved_date=effective_from,
         )
-        record.full_clean()
+        record.clean()
         record.save()
         return record
 
@@ -831,3 +822,217 @@ def summarize_invoices(invoices):
         totals["profit"] += Decimal(str(inv.total_profit or Decimal("0.00")))
 
     return totals
+
+@transaction.atomic
+def create_out_transfer(
+    *,
+    pickup_station: Store,
+    destination_station: Store,
+    items_data: list[dict],
+    user=None,
+    transfer_date=None,
+) -> TransferOrder:
+    """
+    Creates a TransferOrder and TransferLineItems, validates sending store stock,
+    creates an 'out-transfer' InventoryTransaction per item (which allocates
+    `Txn...` and deducts sending store `InventoryStore.balance`), and records
+    `outbound_txn_id` on each line item.
+    """
+    if not pickup_station or not destination_station:
+        raise ValidationError("Both sending store and receiving store are required.")
+    if pickup_station.pk == destination_station.pk:
+        raise ValidationError("Sending store and destination store must be different.")
+
+    cleaned_items = [
+        row
+        for row in items_data
+        if row.get("product") is not None and row.get("transfer_quantity") is not None
+    ]
+    if not cleaned_items:
+        raise ValidationError("Add at least one product and quantity to transfer.")
+
+    requested_by_product = defaultdict(int)
+    normalized_rows = []
+    for row in cleaned_items:
+        product = row["product"]
+        qty = _to_txn_qty(Decimal(str(row["transfer_quantity"])))
+        requested_by_product[product.pk] += qty
+        normalized_rows.append((product, qty))
+
+    for product, _ in normalized_rows:
+        available_qty = get_store_product_balance(pickup_station, product)
+        total_req = Decimal(str(requested_by_product[product.pk]))
+        if available_qty <= 0:
+            raise ValidationError(
+                f"{product.product_name} has no available balance in {pickup_station.store}."
+            )
+        if total_req > available_qty:
+            raise ValidationError(
+                f"Insufficient stock for {product.product_name} in {pickup_station.store}: "
+                f"requested {total_req}, available {available_qty}."
+            )
+
+    effective_dt = transfer_date or timezone.now()
+    creator = user if getattr(user, "is_authenticated", False) else None
+
+    transfer_order = TransferOrder.objects.create(
+        pickup_station=pickup_station,
+        destination_station=destination_station,
+        status=TransferOrder.STATUS_IN_TRANSIT,
+        prepared_by=creator,
+        created_at=effective_dt,
+    )
+
+    for product, qty in normalized_rows:
+        unit_cost = get_active_cost_price(
+            product=product,
+            store=pickup_station,
+            at_time=effective_dt,
+            current_only=transfer_date is None,
+        )
+
+        line_item = TransferLineItem(
+            transfer_order=transfer_order,
+            product=product,
+            transfer_quantity=qty,
+            received_quantity=0,
+            variance_quantity=0,
+            status=TransferLineItem.STATUS_IN_TRANSIT,
+        )
+        line_item.full_clean()
+        line_item.save()
+
+        out_txn = InventoryTransaction(
+            product=product,
+            product_store=pickup_station,
+            transaction_type=InventoryTransaction.TXN_OUT_TRANSFER,
+            quantity=qty,
+            unit_price=unit_cost,
+            reference=f"{transfer_order.transfer_id} | {line_item.item_id}",
+            notes=f"Out-transfer to {destination_station.store}",
+            transaction_date=effective_dt,
+            created_by=creator,
+        )
+        out_txn.save()
+
+        line_item.outbound_transaction = out_txn
+        line_item.outbound_txn_id = out_txn.transaction_id
+        line_item.save(update_fields=["outbound_transaction", "outbound_txn_id"])
+
+    return transfer_order
+
+
+@transaction.atomic
+def receive_transfer_item(
+    *,
+    line_item_id: int,
+    received_qty: int,
+    discrepancy_note: str = "",
+    user=None,
+    received_date=None,
+) -> TransferLineItem:
+    """
+    Receives a TransferLineItem at `destination_station`, creates an
+    'in-transfer' InventoryTransaction for `received_qty` (which allocates a
+    second `Txn...` ID and adds to receiving store `InventoryStore.balance`),
+    records variance/discrepancy details, and updates item & order statuses.
+    """
+    if received_qty is None or int(received_qty) < 0:
+        raise ValidationError("Received quantity cannot be negative.")
+
+    received_int = int(received_qty)
+    effective_dt = received_date or timezone.now()
+    actor = user if getattr(user, "is_authenticated", False) else None
+
+    line_item = (
+        TransferLineItem.objects.select_for_update()
+        .select_related(
+            "transfer_order",
+            "transfer_order__pickup_station",
+            "transfer_order__destination_station",
+            "product",
+        )
+        .get(pk=line_item_id)
+    )
+
+    if line_item.status != TransferLineItem.STATUS_IN_TRANSIT:
+        raise ValidationError(f"Item {line_item.item_id} has already been processed.")
+
+    transfer_order = line_item.transfer_order
+    dest_store = transfer_order.destination_station
+    variance_qty, auto_reason = compute_transfer_variance(
+        line_item.transfer_quantity,
+        received_int,
+    )
+
+    in_txn = None
+    in_txn_id = None
+    if received_int > 0:
+        unit_cost = get_active_cost_price(
+            product=line_item.product,
+            store=dest_store,
+            at_time=effective_dt,
+            current_only=received_date is None,
+        )
+        in_txn = InventoryTransaction(
+            product=line_item.product,
+            product_store=dest_store,
+            transaction_type=InventoryTransaction.TXN_IN_TRANSFER,
+            quantity=received_int,
+            unit_price=unit_cost,
+            reference=f"{transfer_order.transfer_id} | {line_item.item_id}",
+            notes=(
+                f"In-transfer from {transfer_order.pickup_station.store}"
+                + (
+                    f" | Discrepancy: {(discrepancy_note or '').strip() or auto_reason}"
+                    if variance_qty != 0
+                    else ""
+                )
+            ),
+            transaction_date=effective_dt,
+            created_by=actor,
+        )
+        in_txn.save()
+        in_txn_id = in_txn.transaction_id
+
+    line_item.received_quantity = received_int
+    line_item.variance_quantity = variance_qty
+    line_item.inbound_transaction = in_txn
+    line_item.inbound_txn_id = in_txn_id
+
+    if variance_qty != 0:
+        line_item.status = TransferLineItem.STATUS_ACCEPTED_DISCREPANCY
+        line_item.discrepancy_reason = (discrepancy_note or "").strip() or auto_reason
+    else:
+        line_item.status = TransferLineItem.STATUS_ACCEPTED_FULL
+        line_item.discrepancy_reason = "None"
+
+    line_item.full_clean()
+    line_item.save(
+        update_fields=[
+            "received_quantity",
+            "variance_quantity",
+            "inbound_transaction",
+            "inbound_txn_id",
+            "status",
+            "discrepancy_reason",
+        ]
+    )
+
+    total_items = transfer_order.items.count()
+    processed_items = transfer_order.items.exclude(
+        status=TransferLineItem.STATUS_IN_TRANSIT
+    ).count()
+
+    if total_items > 0 and total_items == processed_items:
+        transfer_order.status = TransferOrder.STATUS_COMPLETED
+        if actor and not transfer_order.approved_by:
+            transfer_order.approved_by = actor
+            transfer_order.save(update_fields=["status", "approved_by"])
+        else:
+            transfer_order.save(update_fields=["status"])
+    else:
+        transfer_order.status = TransferOrder.STATUS_PARTIALLY_RECEIVED
+        transfer_order.save(update_fields=["status"])
+
+    return line_item

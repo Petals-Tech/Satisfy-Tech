@@ -293,7 +293,8 @@ class CostPriceSCD2(models.Model):
 
             if self.is_current and self.is_active:
                 effective_change_date = self.valid_from
-                qs = CostPriceSCD2.objects.filter(
+                closer = self.closed_by or self.approved_by or self.created_by
+                qs = CostPriceSCD2.objects.select_for_update().filter(
                     product=self.product,
                     is_current=True,
                     is_active=True,
@@ -301,13 +302,26 @@ class CostPriceSCD2(models.Model):
                 if self.pk:
                     qs = qs.exclude(pk=self.pk)
 
-                qs.update(
-                    is_current=False,
-                    is_active=False,
-                    valid_to=effective_change_date,
-                    closed_date=effective_change_date,
-                    closed_by=self.closed_by or self.approved_by or self.created_by,
-                )
+                for prev in qs:
+                    close_dt = (
+                        prev.valid_from
+                        if prev.valid_from and prev.valid_from > effective_change_date
+                        else effective_change_date
+                    )
+                    prev.is_current = False
+                    prev.is_active = False
+                    prev.valid_to = close_dt
+                    prev.closed_date = close_dt
+                    prev.closed_by = closer
+                    prev.save(
+                        update_fields=[
+                            "is_current",
+                            "is_active",
+                            "valid_to",
+                            "closed_date",
+                            "closed_by",
+                        ]
+                    )
 
             super().save(*args, **kwargs)
 
@@ -317,6 +331,7 @@ class CostPriceSCD2(models.Model):
             f"All Stores | {self.product.product_name} | "
             f"{self.product_cost_price} ({status})"
         )
+
 
 class SellingPriceSCD2(models.Model):
     """
@@ -407,7 +422,8 @@ class SellingPriceSCD2(models.Model):
 
             if self.is_current and self.is_active:
                 effective_change_date = self.valid_from
-                qs = SellingPriceSCD2.objects.filter(
+                closer = self.closed_by or self.approved_by or self.created_by
+                qs = SellingPriceSCD2.objects.select_for_update().filter(
                     product=self.product,
                     is_current=True,
                     is_active=True,
@@ -415,13 +431,26 @@ class SellingPriceSCD2(models.Model):
                 if self.pk:
                     qs = qs.exclude(pk=self.pk)
 
-                qs.update(
-                    is_current=False,
-                    is_active=False,
-                    valid_to=effective_change_date,
-                    closed_date=effective_change_date,
-                    closed_by=self.closed_by or self.approved_by or self.created_by,
-                )
+                for prev in qs:
+                    close_dt = (
+                        prev.valid_from
+                        if prev.valid_from and prev.valid_from > effective_change_date
+                        else effective_change_date
+                    )
+                    prev.is_current = False
+                    prev.is_active = False
+                    prev.valid_to = close_dt
+                    prev.closed_date = close_dt
+                    prev.closed_by = closer
+                    prev.save(
+                        update_fields=[
+                            "is_current",
+                            "is_active",
+                            "valid_to",
+                            "closed_date",
+                            "closed_by",
+                        ]
+                    )
 
             super().save(*args, **kwargs)
 
@@ -431,7 +460,6 @@ class SellingPriceSCD2(models.Model):
             f"All Stores | {self.product.product_name} | "
             f"{self.product_selling_price} ({status})"
         )
-
 
 class InventoryTransaction(models.Model):
     TXN_BBF = "BBF"
@@ -677,3 +705,149 @@ class InvoiceLine(models.Model):
     @property
     def line_profit(self):
         return self.net_line_total - self.total_cost
+
+
+class TransferOrder(models.Model):
+    STATUS_PENDING = "Pending"
+    STATUS_IN_TRANSIT = "In Transit"
+    STATUS_PARTIALLY_RECEIVED = "Partially Received"
+    STATUS_COMPLETED = "Completed"
+
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_IN_TRANSIT, "In Transit"),
+        (STATUS_PARTIALLY_RECEIVED, "Partially Received"),
+        (STATUS_COMPLETED, "Completed"),
+    ]
+
+    transfer_id = models.CharField(max_length=50, unique=True, blank=True, db_index=True)
+    pickup_station = models.ForeignKey(
+        Store,
+        on_delete=models.RESTRICT,
+        related_name="transfers_out",
+    )
+    destination_station = models.ForeignKey(
+        Store,
+        on_delete=models.RESTRICT,
+        related_name="transfers_in",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING,
+        db_index=True,
+    )
+
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    prepared_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="prepared_transfers",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_transfers",
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def clean(self):
+        if (
+            self.pickup_station_id
+            and self.destination_station_id
+            and self.pickup_station_id == self.destination_station_id
+        ):
+            raise ValidationError("Sending store and receiving store must be different.")
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if not self.transfer_id:
+                super().save(*args, **kwargs)
+                self.transfer_id = f"TFR/{self.pk:08d}"
+                super().save(update_fields=["transfer_id"])
+            else:
+                super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.transfer_id or f"Transfer #{self.pk}"
+
+
+class TransferLineItem(models.Model):
+    STATUS_IN_TRANSIT = "In Transit"
+    STATUS_ACCEPTED_FULL = "Completely Accepted"
+    STATUS_ACCEPTED_DISCREPANCY = "Partially Accepted"
+
+    ITEM_STATUS = [
+        (STATUS_IN_TRANSIT, "In Transit"),
+        (STATUS_ACCEPTED_FULL, "Completely Accepted"),
+        (STATUS_ACCEPTED_DISCREPANCY, "Partially Accepted"),
+    ]
+
+    transfer_order = models.ForeignKey(
+        TransferOrder,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    item_id = models.CharField(max_length=50, unique=True, blank=True, db_index=True)
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.RESTRICT,
+        related_name="transfer_line_items",
+    )
+
+    transfer_quantity = models.IntegerField()
+    received_quantity = models.IntegerField(default=0)
+    variance_quantity = models.IntegerField(default=0)
+
+    outbound_txn_id = models.CharField(max_length=20, blank=True, null=True, db_index=True)
+    inbound_txn_id = models.CharField(max_length=20, blank=True, null=True, db_index=True)
+
+    outbound_transaction = models.OneToOneField(
+        "InventoryTransaction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outbound_transfer_item",
+    )
+    inbound_transaction = models.OneToOneField(
+        "InventoryTransaction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inbound_transfer_item",
+    )
+
+    discrepancy_reason = models.CharField(max_length=255, blank=True, null=True)
+    status = models.CharField(
+        max_length=30,
+        choices=ITEM_STATUS,
+        default=STATUS_IN_TRANSIT,
+        db_index=True,
+    )
+
+    class Meta:
+        ordering = ["id"]
+
+    def clean(self):
+        if self.transfer_quantity is not None and self.transfer_quantity <= 0:
+            raise ValidationError("Transfer quantity must be greater than zero.")
+        if self.received_quantity is not None and self.received_quantity < 0:
+            raise ValidationError("Received quantity cannot be negative.")
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if not self.item_id:
+                super().save(*args, **kwargs)
+                self.item_id = f"ITM/{self.pk:08d}"
+                super().save(update_fields=["item_id"])
+            else:
+                super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.transfer_quantity}x {self.product.product_name} on {self.transfer_order.transfer_id}"

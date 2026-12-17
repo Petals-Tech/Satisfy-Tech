@@ -1,0 +1,92 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Contact Us — Satisfy Info Tech{% endblock %}
+
+{% block content %}
+<div id="contact-view" class="view-section">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 my-8">
+    <!-- Info Panel -->
+    <div class="lg:col-span-5 bg-white dark:bg-darkCard p-8 rounded-3xl shadow-md border border-slate-100 dark:border-slate-800">
+      <h2 class="font-display text-2xl font-bold mb-2 text-slate-900 dark:text-slate-100">Visit Satisfy Info Tech</h2>
+      <p class="text-slate-500 dark:text-slate-400 text-sm mb-6">Walk in for hardware purchases, laptop/printer repairs, bulk printing & photocopying, or training registration.</p>
+
+      <div class="space-y-4">
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl bg-techBlue-100 dark:bg-techBlue-900/50 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center shrink-0">
+            <i class="fas fa-map-marker-alt"></i>
+          </div>
+          <div>
+            <h6 class="text-sm font-bold text-slate-900 dark:text-slate-100">Store & Workshop Address</h6>
+            <p class="text-xs text-slate-500">7,Lalubu Street, Iyalaso Main Building, Beside MTN Office, Oke-Ilewo, Abeokuta.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl bg-techBlue-100 dark:bg-techBlue-900/50 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center shrink-0">
+            <i class="fas fa-envelope"></i>
+          </div>
+          <div>
+            <h6 class="text-sm font-bold text-slate-900 dark:text-slate-100">Email Support</h6>
+            <p class="text-xs text-slate-500">info@satisfyinfotech.ng</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl bg-techBlue-100 dark:bg-techBlue-900/50 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center shrink-0">
+            <i class="fas fa-phone"></i>
+          </div>
+          <div>
+            <h6 class="text-sm font-bold text-slate-900 dark:text-slate-100">Sales & Repair Desk</h6>
+            <p class="text-xs text-slate-500">+2347033506044</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="w-10 h-10 rounded-xl bg-techBlue-100 dark:bg-techBlue-900/50 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center shrink-0">
+            <i class="fas fa-clock"></i>
+          </div>
+          <div>
+            <h6 class="text-sm font-bold text-slate-900 dark:text-slate-100">Opening Hours</h6>
+            <p class="text-xs text-slate-500">Mon – Sat: 8:30 AM – 6:30 PM</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form Panel -->
+    <div class="lg:col-span-7 bg-white dark:bg-darkCard p-8 rounded-3xl shadow-md border border-slate-100 dark:border-slate-800">
+      <h3 class="font-display text-2xl font-bold mb-6 text-slate-900 dark:text-slate-100">Send an Order or Service Inquiry</h3>
+      <form onsubmit="event.preventDefault(); alert('Thank you! Your request has been received by Satisfy Info Tech. Our team will reach out shortly.');" class="space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
+            <input type="text" required placeholder="Enter your name" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Phone / Email Address</label>
+            <input type="text" required placeholder="Phone number or email" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Service or Product Category</label>
+          <select id="contact-service-select" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+            {% for opt in service_options %}
+              <option value="{{ opt }}" {% if selected_service == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Details / Product Requested</label>
+          <textarea id="contact-message" rows="4" required placeholder="Specify item name, quantity, fault description, or training inquiry..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">{{ initial_message }}</textarea>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white font-medium text-sm transition-all shadow-md cursor-pointer">
+          Submit Request
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -14,6 +14,8 @@ urlpatterns = [
     path("products/new/", views.product_create_or_edit, name="product_create"),
     path("products/<int:pk>/edit/", views.product_create_or_edit, name="product_edit"),
     path("products/<int:pk>/", views.product_detail, name="product_detail"),
+    path("products/<int:pk>/flags/", views.product_toggle_flags, name="product_toggle_flags"),
+    
     path("pricing/", views.selling_price_manage, name="selling_price_manage"),
     path("cost-prices/", views.cost_price_manage, name="cost_price_manage"),
     path("transactions/new/", views.transaction_create, name="transaction_create"),
@@ -36,22 +38,17 @@ urlpatterns = [
 
     # Incoming Transfers (Receiving Store)
     path("transfers/receive/", views.transfer_receive_list, name="transfer_receive_list"),
-    path(
-        "transfers/receive/<int:transfer_id>/",
-        views.transfer_receive_detail,
-        name="transfer_receive_detail",
-    ),
+    path("transfers/receive/<int:transfer_id>/", views.transfer_receive_detail, name="transfer_receive_detail"),
 
     # Line-Item Receiving & Live Variance (HTMX)
-    path(
-        "transfers/items/<int:item_id>/receive/",
-        views.process_transfer_item,
-        name="process_transfer_item",
-    ),
-    path(
-        "transfers/items/<int:item_id>/variance/",
-        views.live_variance_calc,
-        name="live_variance_calc",
-    ),
-
+    path("transfers/items/<int:item_id>/receive/", views.process_transfer_item, name="process_transfer_item"),
+    path("transfers/items/<int:item_id>/variance/", views.live_variance_calc, name="live_variance_calc"),
+    
+    path("products_u/", views.product_list_view, name="product_list_u"),
+    path("p/<slug:slug>/", views.product_detail_slug_view, name="product_detail_slug"),
+    path("p/<slug:slug>/drawer/", views.product_detail_drawer_view, name="product_detail_drawer"),
+    path("services/", views.services_view, name="services"),
+    path("about/", views.about_view, name="about"),
+    path("contact/", views.contact_view, name="contact"),
+    
 ]

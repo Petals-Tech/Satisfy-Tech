@@ -18,39 +18,71 @@
     </div>
   {% endif %}
 
-  <div class="bg-white rounded-lg shadow p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div class="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 sm:p-8 shadow-sm space-y-6 [&_input:not([type='checkbox']):not([type='radio'])]:w-full [&_select]:w-full [&_textarea]:w-full [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:rounded-xl [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border-slate-300 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:border-slate-700 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:bg-slate-50 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:bg-slate-800/80 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:px-3.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:py-2.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-sm [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-slate-900 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:text-white [&_select]:rounded-xl [&_select]:border [&_select]:border-slate-300 [&_select]:dark:border-slate-700 [&_select]:bg-slate-50 [&_select]:dark:bg-slate-800/80 [&_select]:px-3.5 [&_select]:py-2.5 [&_select]:text-sm [&_select]:text-slate-900 [&_select]:dark:text-white [&_textarea]:rounded-xl [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:dark:border-slate-700 [&_textarea]:bg-slate-50 [&_textarea]:dark:bg-slate-800/80 [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:text-sm [&_textarea]:text-slate-900 [&_textarea]:dark:text-white [&_textarea]:min-h-[120px] [&_input[type='file']]:block [&_input[type='file']]:text-sm [&_input[type='file']]:text-slate-600 [&_input[type='file']]:dark:text-slate-300 [&_input[type='file']]:file:mr-3 [&_input[type='file']]:file:rounded-lg [&_input[type='file']]:file:border-0 [&_input[type='file']]:file:bg-blue-600 [&_input[type='file']]:file:px-3.5 [&_input[type='file']]:file:py-2 [&_input[type='file']]:file:text-xs [&_input[type='file']]:file:font-semibold [&_input[type='file']]:file:text-white hover:[&_input[type='file']]:file:bg-blue-700">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
     <div>
-      <label class="block text-sm font-medium mb-1">Category</label>
+      <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        Category
+      </label>
       {{ form.category }}
+      {% if form.category.errors %}
+        <p class="text-xs text-red-500 mt-1">{{ form.category.errors|join:", " }}</p>
+      {% endif %}
     </div>
+
     <div>
-      <label class="block text-sm font-medium mb-1">Product Name</label>
+      <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        Product Name
+      </label>
       {{ form.product_name }}
+      {% if form.product_name.errors %}
+        <p class="text-xs text-red-500 mt-1">{{ form.product_name.errors|join:", " }}</p>
+      {% endif %}
     </div>
-    <div>
-      <label class="block text-sm font-medium mb-1">Unit Price</label>
-      {{ form.unit_price }}
-    </div>
-    <div>
-      <label class="block text-sm font-medium mb-1">Product Images (Max 5)</label>
-      {{ form.images }}
+
+    <div class="md:col-span-2">
+      <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        Product Images (Max 5)
+      </label>
+      <div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4">
+        {{ form.images }}
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+          Select up to 5 clear product photos (JPG, PNG, or WebP).
+        </p>
+      </div>
       {% if form.images.errors %}
         <p class="text-xs text-red-600 mt-1">{{ form.images.errors|join:", " }}</p>
       {% endif %}
     </div>
+
     <div class="md:col-span-2">
-      <label class="block text-sm font-medium mb-1">Product Description</label>
+      <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        Product Description
+      </label>
       {{ form.product_description }}
+      {% if form.product_description.errors %}
+        <p class="text-xs text-red-500 mt-1">{{ form.product_description.errors|join:", " }}</p>
+      {% endif %}
     </div>
 
     {% if existing_images %}
-      <div class="md:col-span-2 flex flex-wrap gap-3 pt-2">
-        {% for img in existing_images %}
-          <img src="{{ img.image.url }}" alt="{{ product.product_name }}" class="h-20 w-20 object-cover rounded border" />
-        {% endfor %}
+      <div class="md:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+        <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+          Current Images ({{ existing_images|length }})
+        </span>
+        <div class="flex flex-wrap gap-3">
+          {% for img in existing_images %}
+            <img
+              src="{{ img.image.url }}"
+              alt="{{ product.product_name }}"
+              class="h-24 w-24 object-cover rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
+            />
+          {% endfor %}
+        </div>
       </div>
     {% endif %}
   </div>
+</div>
 
   <div class="bg-white rounded-lg shadow p-6">
     <div class="flex items-center justify-between mb-4">

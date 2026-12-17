@@ -1,0 +1,32 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}{{ product.product_name }} — Product Details | Satisfy Info Tech{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <a
+      href="{% url 'inventory:product_list_u' %}"
+      class="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-darkCard px-3.5 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+    >
+      &larr; Back to Products
+    </a>
+
+    <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
+      {{ request.build_absolute_uri }}
+    </span>
+  </div>
+
+  {% include "storefront/partials/product_detail_content.html" %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    if (typeof window.initProductImageGallery === "function") {
+      window.initProductImageGallery(document);
+    }
+  });
+</script>
+{% endblock %}

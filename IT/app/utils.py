@@ -1,4 +1,7 @@
 import re
+import io
+from django.core.files.base import ContentFile
+from PIL import Image
 from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
@@ -6,7 +9,6 @@ from datetime import datetime, time
 from django.utils import timezone
 from .models import *
 from access.models import *
-
 
 def category_prefix(category_name: str | None) -> str:
     """Returns the first 3 alphabetic characters of a category name, uppercased."""
@@ -290,3 +292,4 @@ def get_transfer_available_products(store: Store | None):
     Returns products with available stock > 0 in `store` for out-transfer selection.
     """
     return get_available_products_for_store(store)
+

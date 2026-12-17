@@ -1,0 +1,19 @@
+<div class="flex items-center justify-between mb-4">
+  <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Product Overview</span>
+  <div class="flex items-center gap-2">
+    <a
+      href="{% url 'inventory:product_detail_slug' product.slug %}"
+      class="rounded-lg border border-techBlue-200 dark:border-slate-700 px-3 py-1 text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:bg-techBlue-50 dark:hover:bg-slate-800 transition"
+    >
+      Full Page
+    </a>
+    <button
+      type="button"
+      onclick="closeProductDetailPanel()"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+    >
+      Close &times;
+    </button>
+  </div>
+</div>
+{% include "storefront/partials/product_detail_content.html" %}

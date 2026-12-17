@@ -65,6 +65,7 @@ class ProductForm(forms.ModelForm):
         return files
 
 
+
 class SellingPriceSCD2Form(forms.ModelForm):
     class Meta:
         model = SellingPriceSCD2

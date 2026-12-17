@@ -6,11 +6,15 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.db.models import F, Q, Sum
+from django.urls import reverse
+from django.utils.text import slugify
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models import Model 
 from django.contrib.auth import get_user_model
 from access.models import User
+from django.core.files.base import ContentFile
+
 
 User = get_user_model()
 
@@ -114,15 +118,25 @@ class TransactionSequence(models.Model):
 
 
 class Product(models.Model):
+    MAX_FEATURED_PRODUCTS = 3
+
     category = models.ForeignKey(
-        ProductCategory,
+        "ProductCategory",
         on_delete=models.PROTECT,
         related_name="products",
     )
     product_name = models.CharField(max_length=200, db_index=True)
+    slug = models.SlugField(max_length=240, unique=True, blank=True, db_index=True)
     product_id = models.CharField(max_length=20, unique=True, blank=True, db_index=True)
     product_description = models.TextField(blank=True, null=True)
-    unit_price = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    unit_price = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+
+    is_publish = models.BooleanField(default=True, db_index=True)
+    is_featured = models.BooleanField(default=False, db_index=True)
+    featured_order = models.PositiveIntegerField(default=0)
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -142,17 +156,76 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["product_id", "product_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["featured_order"],
+                condition=Q(is_featured=True),
+                name="unique_featured_order_when_featured",
+            ),
+            models.CheckConstraint(
+                condition=Q(is_featured=False) | Q(featured_order__gte=1, featured_order__lte=3),
+                name="featured_order_1_to_3_when_featured",
+            ),
+        ]
+
+    def _build_unique_slug(self) -> str:
+        base = slugify(self.product_name) or "product"
+        candidate = base[:230]
+        counter = 1
+        while Product.objects.filter(slug=candidate).exclude(pk=self.pk).exists():
+            suffix = f"-{counter}"
+            candidate = f"{base[:240 - len(suffix)]}{suffix}"
+            counter += 1
+        return candidate
+
+    def clean(self):
+        super().clean()
+        if self.is_featured:
+            if not self.is_publish:
+                raise ValidationError("Only published products can be featured.")
+            if not (1 <= self.featured_order <= self.MAX_FEATURED_PRODUCTS):
+                raise ValidationError(
+                    f"Featured order must be between 1 and {self.MAX_FEATURED_PRODUCTS}."
+                )
+
+            order_conflict = Product.objects.filter(
+                is_featured=True,
+                featured_order=self.featured_order,
+            )
+            if self.pk:
+                order_conflict = order_conflict.exclude(pk=self.pk)
+            if order_conflict.exists():
+                raise ValidationError(
+                    f"Featured order #{self.featured_order} is already used by another featured product."
+                )
+
+            featured_others = Product.objects.filter(is_featured=True)
+            if self.pk:
+                featured_others = featured_others.exclude(pk=self.pk)
+            if featured_others.count() >= self.MAX_FEATURED_PRODUCTS:
+                raise ValidationError(
+                    f"At most {self.MAX_FEATURED_PRODUCTS} products can be featured at a time."
+                )
+        else:
+            self.featured_order = 0
 
     def save(self, *args, **kwargs):
-        if not self.product_id and self.category_id:
-            from .service import allocate_next_product_id
+        with transaction.atomic():
+            if not self.slug and self.product_name:
+                self.slug = self._build_unique_slug()
 
-            with transaction.atomic():
-                if not self.product_id:
-                    self.product_id = allocate_next_product_id(self.category)
-                super().save(*args, **kwargs)
-                return
-        super().save(*args, **kwargs)
+            if not self.product_id and self.category_id:
+                from .service import allocate_next_product_id
+
+                self.product_id = allocate_next_product_id(self.category)
+
+            if not self.is_featured:
+                self.featured_order = 0
+
+            super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        return reverse("inventory:product_detail_slug", kwargs={"slug": self.slug})
 
     def __str__(self):
         return f"{self.product_id} - {self.product_name}"
@@ -185,7 +258,6 @@ class ProductImage(models.Model):
 
     def __str__(self):
         return f"Image for {self.product.product_id}"
-
 
 class ProductProperty(models.Model):
     product = models.ForeignKey(

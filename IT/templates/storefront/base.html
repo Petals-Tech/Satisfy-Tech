@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Satisfy Global Enterprises & IT Solutions</title>
+  <!-- SVG Favicon: Satisfy Global Enterprises 64x64 Square Mark -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sgeBgGrad' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231e40af'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3ClinearGradient id='sgeAccentGrad' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%23fbbf24'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='url(%23sgeBgGrad)'/%3E%3Cellipse cx='32' cy='32' rx='22' ry='10' transform='rotate(-24 32 32)' fill='none' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='2'/%3E%3Cpath d='M39.5 21.5c0-3.2-3.1-5.5-7.5-5.5-4.6 0-7.8 2.4-7.8 5.8 0 3.3 2.8 4.8 8.3 6.1 5.6 1.3 8.3 3.2 8.3 7.1 0 4.2-3.7 7-8.9 7-4.8 0-8.4-2.1-9.3-5.6' fill='none' stroke='%23ffffff' stroke-width='4.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='47.5' cy='16.5' r='4.5' fill='url(%23sgeAccentGrad)'/%3E%3C/svg%3E"
+  />
+
+  <!-- Font Awesome Icons -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+
+  <!-- Google Fonts: Plus Jakarta Sans (Tech Headings) & Inter (Clean Sans) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Apply Saved Theme Before First Paint to Prevent Flash -->
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('sge_theme');
+      const root = document.documentElement;
+      if (savedTheme === 'dark') {
+        root.classList.remove('light');
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+        root.classList.add('light');
+      }
+    })();
+  </script>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tailwind Configuration for Custom Blue Tech Palette & Fonts -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            techBlue: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb', // Core Tech Blue
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            },
+            iceTint: '#f0f7ff',
+            darkSurface: '#0f172a',
+            darkCard: '#1e293b'
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- TW Elements CSS & JS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tw-elements/css/tw-elements.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tw-elements/js/tw-elements.umd.min.js"></script>
+
+  <style>
+    /* Smooth View Animations */
+    .view-section {
+      animation: fadeIn 0.35s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-darkSurface dark:text-slate-100 font-sans transition-colors duration-300 pt-24 min-h-screen flex flex-col justify-between">
+
+  <!-- ==================== NAVIGATION BAR ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-50 px-4 pt-3">
+    <nav class="max-w-7xl mx-auto bg-white/95 dark:bg-darkCard/95 backdrop-blur-md rounded-2xl shadow-lg border border-techBlue-100 dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between transition-colors">
+
+      <!-- Logo: Satisfy Info Tech -->
+      <a href="{% url 'inventory:home' %}" class="flex items-center gap-2">
+        <!-- Visible 64x64 Icon Mark -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="w-10 h-10 shrink-0" role="img" aria-label="Satisfy Icon">
+          <defs>
+            <linearGradient id="sgeBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#1e40af" />
+              <stop offset="100%" stop-color="#0284c7" />
+            </linearGradient>
+            <linearGradient id="sgeAccentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#fbbf24" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#sgeBgGrad)" />
+          <ellipse
+            cx="32"
+            cy="32"
+            rx="22"
+            ry="10"
+            transform="rotate(-24 32 32)"
+            fill="none"
+            stroke="#ffffff"
+            stroke-opacity="0.28"
+            stroke-width="2"
+          />
+          <path
+            d="M39.5 21.5c0-3.2-3.1-5.5-7.5-5.5-4.6 0-7.8 2.4-7.8 5.8 0 3.3 2.8 4.8 8.3 6.1 5.6 1.3 8.3 3.2 8.3 7.1 0 4.2-3.7 7-8.9 7-4.8 0-8.4-2.1-9.3-5.6"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="4.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <circle cx="47.5" cy="16.5" r="4.5" fill="url(#sgeAccentGrad)" />
+        </svg>
+      </a>
+
+      <!-- Mobile Menu Toggle Button -->
+      <button
+        class="lg:hidden text-techBlue-600 dark:text-techBlue-400 p-2 focus:outline-none"
+        type="button"
+        data-twe-collapse-init
+        data-twe-target="#navbarSupportedContent"
+        aria-controls="navbarSupportedContent"
+        aria-expanded="false"
+        aria-label="Toggle navigation">
+        <i class="fas fa-bars fa-lg"></i>
+      </button>
+
+      <!-- Nav Links -->
+      <div class="hidden lg:flex lg:items-center lg:w-auto w-full grow lg:grow-0 mt-3 lg:mt-0" id="navbarSupportedContent" data-twe-collapse-item>
+        <div class="flex flex-col lg:flex-row items-center gap-1 lg:gap-2 w-full lg:w-auto">
+          <a href="{% url 'inventory:home' %}" class="px-4 py-2 rounded-xl text-sm transition-all w-full lg:w-auto text-left {% if active_page == 'home' %}bg-techBlue-50 dark:bg-techBlue-900/30 text-techBlue-600 font-semibold{% else %}font-medium text-slate-700 dark:text-slate-200 hover:bg-techBlue-50 dark:hover:bg-techBlue-900/30 hover:text-techBlue-600{% endif %}">Home</a>
+          <a href="{% url 'inventory:product_list_u' %}" class="px-4 py-2 rounded-xl text-sm transition-all w-full lg:w-auto text-left {% if active_page == 'products' %}bg-techBlue-50 dark:bg-techBlue-900/30 text-techBlue-600 font-semibold{% else %}font-medium text-slate-700 dark:text-slate-200 hover:bg-techBlue-50 dark:hover:bg-techBlue-900/30 hover:text-techBlue-600{% endif %}">Products</a>
+          <a href="{% url 'inventory:services' %}" class="px-4 py-2 rounded-xl text-sm transition-all w-full lg:w-auto text-left {% if active_page == 'services' %}bg-techBlue-50 dark:bg-techBlue-900/30 text-techBlue-600 font-semibold{% else %}font-medium text-slate-700 dark:text-slate-200 hover:bg-techBlue-50 dark:hover:bg-techBlue-900/30 hover:text-techBlue-600{% endif %}">Services</a>
+          <a href="{% url 'inventory:about' %}" class="px-4 py-2 rounded-xl text-sm transition-all w-full lg:w-auto text-left {% if active_page == 'about' %}bg-techBlue-50 dark:bg-techBlue-900/30 text-techBlue-600 font-semibold{% else %}font-medium text-slate-700 dark:text-slate-200 hover:bg-techBlue-50 dark:hover:bg-techBlue-900/30 hover:text-techBlue-600{% endif %}">About Us</a>
+          <a href="{% url 'inventory:contact' %}" class="px-4 py-2 rounded-xl text-sm transition-all w-full lg:w-auto text-left {% if active_page == 'contact' %}bg-techBlue-50 dark:bg-techBlue-900/30 text-techBlue-600 font-semibold{% else %}font-medium text-slate-700 dark:text-slate-200 hover:bg-techBlue-50 dark:hover:bg-techBlue-900/30 hover:text-techBlue-600{% endif %}">Contact Us</a>
+
+          <!-- Social Icons -->
+          <div class="flex items-center gap-2 my-2 lg:my-0 lg:ml-4">
+            <a href="https://wa.me/2347033506044" target="_blank" rel="noopener" aria-label="WhatsApp" class="w-8 h-8 rounded-full bg-techBlue-100 dark:bg-slate-800 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center hover:bg-techBlue-600 hover:text-white transition-colors"><i class="fab fa-whatsapp text-xs"></i></a>
+            <a href="#!" aria-label="Instagram" class="w-8 h-8 rounded-full bg-techBlue-100 dark:bg-slate-800 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center hover:bg-techBlue-600 hover:text-white transition-colors"><i class="fab fa-instagram text-xs"></i></a>
+            <a href="#!" aria-label="Facebook" class="w-8 h-8 rounded-full bg-techBlue-100 dark:bg-slate-800 text-techBlue-600 dark:text-techBlue-400 flex items-center justify-center hover:bg-techBlue-600 hover:text-white transition-colors"><i class="fab fa-facebook-f text-xs"></i></a>
+          </div>
+
+          <!-- Theme Toggler Button -->
+          <div class="lg:border-l border-slate-200 dark:border-slate-700 lg:pl-3 w-full lg:w-auto mt-2 lg:mt-0">
+            <button id="theme-toggler" type="button" class="w-10 h-10 rounded-xl bg-techBlue-50 dark:bg-slate-800 text-techBlue-600 dark:text-techBlue-300 flex items-center justify-center hover:scale-105 transition-transform" title="Toggle Light/Dark Theme">
+              <i class="fas fa-moon"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN CONTENT AREA ==================== -->
+  <main class="max-w-7xl mx-auto px-4 w-full grow my-4">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-darkCard py-8 mt-12 transition-colors">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
+      <div>
+        <h5 class="font-display font-bold text-techBlue-600 dark:text-techBlue-400 text-lg">Satisfy Info Tech</h5>
+        <p class="text-xs text-slate-500">Computers, Accessories, Repairs, Networking & Tech Training</p>
+      </div>
+
+      <div class="flex items-center gap-6 text-xs text-slate-600 dark:text-slate-400">
+        <a href="{% url 'inventory:home' %}" class="hover:text-techBlue-600">Home</a>
+        <a href="{% url 'inventory:product_list_u' %}" class="hover:text-techBlue-600">Products</a>
+        <a href="{% url 'inventory:services' %}" class="hover:text-techBlue-600">Services</a>
+        <a href="{% url 'inventory:about' %}" class="hover:text-techBlue-600">About</a>
+        <a href="{% url 'inventory:contact' %}" class="hover:text-techBlue-600">Contact</a>
+      </div>
+
+      <p class="text-xs text-slate-400">&copy; 2026 Petals Tech. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- ==================== SHARED SCRIPTS ==================== -->
+  <script>
+    const CONTACT_URL = "{% url 'inventory:contact' %}";
+
+    function inquireProduct(productName) {
+      const url = `${CONTACT_URL}?product=${encodeURIComponent(productName)}`;
+      window.location.href = url;
+    }
+
+    function inquireService(serviceName) {
+      const url = `${CONTACT_URL}?service=${encodeURIComponent(serviceName)}`;
+      window.location.href = url;
+    }
+
+    const themeToggler = document.getElementById('theme-toggler');
+    const html = document.documentElement;
+    const themeIcon = themeToggler ? themeToggler.querySelector('i') : null;
+
+    function applyTheme(mode) {
+      if (mode === 'dark') {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        if (themeIcon) {
+          themeIcon.classList.remove('fa-moon');
+          themeIcon.classList.add('fa-sun');
+        }
+      } else {
+        html.classList.remove('dark');
+        html.classList.add('light');
+        if (themeIcon) {
+          themeIcon.classList.remove('fa-sun');
+          themeIcon.classList.add('fa-moon');
+        }
+      }
+      try {
+        localStorage.setItem('sge_theme', mode);
+      } catch (e) {}
+    }
+
+    applyTheme(html.classList.contains('dark') ? 'dark' : 'light');
+
+    if (themeToggler) {
+      themeToggler.addEventListener('click', () => {
+        const nextMode = html.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(nextMode);
+      });
+    }
+  </script>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

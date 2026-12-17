@@ -22,10 +22,12 @@ from .utils import *
 logger = logging.getLogger(__name__)
 
 User = get_user_model()
-
+'''
 def home(request):
     
     return render(request, 'index.html')
+    
+'''
 
 def _extract_properties_from_post(request) -> list[tuple[str, str]]:
     names = request.POST.getlist("property_name")
@@ -83,31 +85,79 @@ def product_create_or_edit(request, pk=None):
         return render(request, "partials/product_form_partial.html", context)
     return render(request, "pages/product_form.html", context)
 
+def _get_filtered_products(request):
+    q = (request.GET.get("q") or request.POST.get("q") or "").strip()
+    selected_category = (
+        request.GET.get("category") or request.POST.get("category") or ""
+    ).strip()
 
-@login_required(login_url='login')
-def product_list(request):
-    q = request.GET.get("q", "").strip()
-    category_id = request.GET.get("category", "").strip()
-
-    products = Product.objects.select_related("category").prefetch_related("properties", "images")
+    qs = (
+        Product.objects.select_related("category")
+        .prefetch_related("properties", "images")
+        .order_by("product_id", "product_name")
+    )
     if q:
-        products = products.filter(
-            Q(product_id__icontains=q)
-            | Q(product_name__icontains=q)
-            | Q(product_description__icontains=q)
-        )
-    if category_id:
-        products = products.filter(category_id=category_id)
+        qs = qs.filter(product_name__icontains=q) | qs.filter(product_id__icontains=q)
+    if selected_category:
+        qs = qs.filter(category_id=selected_category)
+
+    return qs, q, selected_category
+
+
+@login_required
+def product_list(request):
+    products, q, selected_category = _get_filtered_products(request)
+    categories = ProductCategory.objects.order_by("category")
+    featured_count = Product.objects.filter(is_featured=True).count()
 
     context = {
         "products": products,
-        "categories": ProductCategory.objects.all(),
-        "selected_category": category_id,
+        "categories": categories,
         "q": q,
+        "selected_category": selected_category,
+        "featured_count": featured_count,
     }
     if request.headers.get("HX-Request"):
         return render(request, "partials/product_table_partial.html", context)
     return render(request, "pages/product_list.html", context)
+
+
+@login_required
+@require_POST
+def product_toggle_flags(request, pk: int):
+    product = get_object_or_404(Product, pk=pk)
+    is_publish = request.POST.get("is_publish") == "on"
+    is_featured = request.POST.get("is_featured") == "on"
+    try:
+        featured_order = int(request.POST.get("featured_order") or 0)
+    except ValueError:
+        featured_order = 0
+
+    error_message = None
+    try:
+        update_product_display_flags(
+            product_id=product.pk,
+            is_publish=is_publish,
+            is_featured=is_featured,
+            featured_order=featured_order,
+        )
+    except ValidationError as exc:
+        error_message = exc.messages[0] if exc.messages else str(exc)
+
+    products, q, selected_category = _get_filtered_products(request)
+    featured_count = Product.objects.filter(is_featured=True).count()
+
+    return render(
+        request,
+        "partials/product_table_partial.html",
+        {
+            "products": products,
+            "q": q,
+            "selected_category": selected_category,
+            "featured_count": featured_count,
+            "flag_error": error_message,
+        },
+    )
 
 @login_required(login_url="login")
 def product_detail(request, pk):
@@ -996,6 +1046,173 @@ def live_variance_calc(request, item_id: int):
         },
     )
 
+def _attach_card_meta(products_qs):
+    product_ids = list(products_qs.values_list("pk", flat=True))
+    stock_map = dict(
+        InventoryStore.objects.filter(product_id__in=product_ids)
+        .values("product_id")
+        .annotate(total_qty=Sum("balance"))
+        .values_list("product_id", "total_qty")
+    )
+
+    items = []
+    for prod in products_qs:
+        scd_price = get_active_selling_price(product=prod, current_only=True)
+        price = (
+            Decimal(str(scd_price))
+            if scd_price is not None and Decimal(str(scd_price)) > 0
+            else (prod.unit_price or Decimal("0.00"))
+        )
+        prod.display_price = price
+        prod.available_qty = int(stock_map.get(prod.pk) or 0)
+        prod.primary_image = prod.images.first()
+        items.append(prod)
+    return items
+
+
+def _product_detail_context(product: Product) -> dict:
+    scd_price = get_active_selling_price(product=product, current_only=True)
+    has_scd_price = scd_price is not None and Decimal(str(scd_price)) > 0
+    display_price = (
+        Decimal(str(scd_price))
+        if has_scd_price
+        else (product.unit_price or Decimal("0.00"))
+    )
+
+    return {
+        "product": product,
+        "images": list(product.images.all()),
+        "properties": list(product.properties.all()),
+        "scd_selling_price": display_price,
+        "current_price": product.unit_price or Decimal("0.00"),
+        "has_scd_price": has_scd_price,
+    }
+
+
+def home(request):
+    # Strictly capped at 3 published & featured products; toggle is_featured in admin/model to control which 3 show
+    featured_qs = (
+        Product.objects.filter(is_publish=True, is_featured=True)
+        .select_related("category")
+        .prefetch_related("images")
+        .order_by("featured_order", "-id")[:3]
+    )
+    return render(
+        request,
+        "storefront/index.html",
+        {
+            "active_page": "home",
+            "featured_products": _attach_card_meta(featured_qs),
+        },
+    )
+
+
+def product_list_view(request):
+    q = (request.GET.get("q") or "").strip()
+    category_id = (request.GET.get("category") or "").strip()
+
+    qs = (
+        Product.objects.filter(is_publish=True)
+        .select_related("category")
+        .prefetch_related("images")
+        .order_by("product_id", "product_name")
+    )
+
+    if category_id:
+        qs = qs.filter(category_id=category_id)
+
+    if q:
+        qs = qs.filter(
+            Q(product_name__icontains=q)
+            | Q(product_id__icontains=q)
+            | Q(product_description__icontains=q)
+            | Q(category__category__icontains=q)
+        )
+
+    categories = ProductCategory.objects.order_by("category")
+    products = _attach_card_meta(qs)
+
+    return render(
+        request,
+        "storefront/product_list.html",
+        {
+            "active_page": "products",
+            "products": products,
+            "categories": categories,
+            "selected_category": category_id,
+            "q": q,
+            "total_count": len(products),
+        },
+    )
+
+
+def product_detail_slug_view(request, slug: str):
+    """Standalone product detail page accessed via shareable slug URL."""
+    product = get_object_or_404(
+        Product.objects.select_related("category").prefetch_related("images", "properties"),
+        slug=slug,
+        is_publish=True,
+    )
+    ctx = _product_detail_context(product)
+    ctx["active_page"] = "products"
+    return render(request, "storefront/product_detail.html", ctx)
+
+
+def product_detail_drawer_view(request, slug: str):
+    """HTMX partial returning the slide-over drawer for a product."""
+    product = get_object_or_404(
+        Product.objects.select_related("category").prefetch_related("images", "properties"),
+        slug=slug,
+        is_publish=True,
+    )
+    return render(request, "storefront/partials/product_detail_drawer.html", _product_detail_context(product))
+
+
+def services_view(request):
+    return render(request, "storefront/services.html", {"active_page": "services"})
+
+
+def about_view(request):
+    return render(request, "storefront/about.html", {"active_page": "about"})
+
+
+def contact_view(request):
+    selected_service = (request.GET.get("service") or "").strip()
+    requested_product = (request.GET.get("product") or "").strip()
+
+    service_options = [
+        "Sales of Laptops, Printers & Accessories",
+        "Repair of Laptops & Printers",
+        "Software Installations",
+        "Printing of Large-Scale Documents",
+        "Photocopy Machine Services",
+        "Setting Up Business & School Computer Systems",
+        "Student Training in Laptop Repair",
+        "System Networking Consultancy",
+    ]
+
+    initial_message = ""
+    if requested_product:
+        if not selected_service:
+            selected_service = "Sales of Laptops, Printers & Accessories"
+        initial_message = (
+            f"Hello Satisfy Info Tech, I would like to purchase / check availability for: {requested_product}."
+        )
+    elif selected_service:
+        initial_message = (
+            f"Hello Satisfy Info Tech, I would like more information regarding: {selected_service}."
+        )
+
+    return render(
+        request,
+        "storefront/contact.html",
+        {
+            "active_page": "contact",
+            "service_options": service_options,
+            "selected_service": selected_service,
+            "initial_message": initial_message,
+        },
+    )
 
 
 def healthcheck(request):

@@ -13,13 +13,13 @@
            hx-trigger="keyup changed delay:300ms"
            hx-target="#product-table"
            hx-include="[name='category']"
-           class="rounded border border-gray-300 px-3 py-2 text-sm bg-white" />
+           class="rounded border border-gray-300 px-3 py-2 text-sm bg-white text-slate-900" />
     <select name="category"
             hx-get="{% url 'inventory:product_list' %}"
             hx-trigger="change"
             hx-target="#product-table"
             hx-include="[name='q']"
-            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white">
+            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white text-slate-900">
       <option value="">All Categories</option>
       {% for cat in categories %}
         <option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:"s" %}selected{% endif %}>
@@ -34,7 +34,7 @@
   </div>
 </div>
 
-<div id="product-table" class="bg-white rounded-lg shadow overflow-x-auto">
+<div id="product-table">
   {% include "partials/product_table_partial.html" %}
 </div>
 
@@ -51,6 +51,7 @@
 {% block extra_scripts %}
 <script>
   let activeGalleryImages = [];
+  let activeGalleryBackgrounds = [];
   let currentProductImageIndex = 0;
 
   function openProductDetailPanel() {
@@ -68,9 +69,21 @@
     if (!activeGalleryImages.length) return;
     currentProductImageIndex = ((index % activeGalleryImages.length) + activeGalleryImages.length) % activeGalleryImages.length;
     const url = activeGalleryImages[currentProductImageIndex];
+    const bgName = activeGalleryBackgrounds[currentProductImageIndex] || "";
 
     const mainImg = document.getElementById("detailMainImage");
     if (mainImg) mainImg.src = url;
+
+    const bgBadge = document.getElementById("detailActiveBackgroundBadge");
+    if (bgBadge) {
+      if (bgName) {
+        bgBadge.textContent = `BG: ${bgName}`;
+        bgBadge.classList.remove("hidden");
+      } else {
+        bgBadge.textContent = "";
+        bgBadge.classList.add("hidden");
+      }
+    }
 
     const modalImg = document.getElementById("lightboxActiveImage");
     if (modalImg) modalImg.src = url;
@@ -122,14 +135,23 @@
   window.initProductImageGallery = function (container = document) {
     const root = container.querySelector ? container.querySelector("#productDetailsRoot") : document.getElementById("productDetailsRoot");
     currentProductImageIndex = 0;
-    if (root && root.dataset.productImages) {
-      try {
-        activeGalleryImages = JSON.parse(root.dataset.productImages);
-      } catch (e) {
-        activeGalleryImages = [];
+    activeGalleryImages = [];
+    activeGalleryBackgrounds = [];
+    if (root) {
+      if (root.dataset.productImages) {
+        try {
+          activeGalleryImages = JSON.parse(root.dataset.productImages);
+        } catch (e) {
+          activeGalleryImages = [];
+        }
       }
-    } else {
-      activeGalleryImages = [];
+      if (root.dataset.productBackgrounds) {
+        try {
+          activeGalleryBackgrounds = JSON.parse(root.dataset.productBackgrounds);
+        } catch (e) {
+          activeGalleryBackgrounds = [];
+        }
+      }
     }
     syncProductImageUI(0);
   };

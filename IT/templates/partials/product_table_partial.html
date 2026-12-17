@@ -1,51 +1,197 @@
-<table class="min-w-full text-left text-sm">
-  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
-    <tr>
-      <th class="py-3 px-4">Product ID</th>
-      <th class="py-3 px-4">Product Name</th>
-      <th class="py-3 px-4">Category</th>
-      <th class="py-3 px-4">Properties</th>
-      <th class="py-3 px-4">Images</th>
-      <th class="py-3 px-4 text-right">Actions</th>
-    </tr>
-  </thead>
-  <tbody class="divide-y">
-    {% for p in products %}
-      <tr>
-        <td class="py-3 px-4 font-mono text-xs">{{ p.product_id }}</td>
-        <td class="py-3 px-4 font-medium">
+{% if flag_error %}
+  <div class="mb-4 rounded-xl border border-red-300 bg-red-50 dark:bg-red-950/50 dark:border-red-800 px-4 py-3 text-xs font-medium text-red-700 dark:text-red-300">
+    {{ flag_error }}
+  </div>
+{% endif %}
+
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+  <span>
+    Featured slots used:
+    <strong class="text-slate-800 dark:text-slate-200">{{ featured_count|default:0 }}/3</strong>
+  </span>
+  <span>Featured order must be unique (#1–#3)</span>
+</div>
+
+<!-- Mobile Card View (< lg) -->
+<div class="grid grid-cols-1 gap-3 lg:hidden">
+  {% for p in products %}
+    <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-4 shadow-sm space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-mono font-semibold text-slate-500 dark:text-slate-400">
+              {{ p.product_id }}
+            </span>
+            <span class="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-slate-700 dark:text-slate-300 font-medium">
+              {{ p.category.category }}
+            </span>
+            {% if p.is_featured %}
+              <span class="rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 px-2 py-0.5 font-semibold">
+                Featured #{{ p.featured_order }}
+              </span>
+            {% endif %}
+            {% if not p.is_publish %}
+              <span class="rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 font-medium">
+                Draft
+              </span>
+            {% endif %}
+          </div>
           <a
             href="{% url 'inventory:product_detail' p.pk %}"
             hx-get="{% url 'inventory:product_detail' p.pk %}"
             hx-target="#productDetailPanel"
             hx-swap="innerHTML"
             onclick="openProductDetailPanel()"
-            class="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            class="block text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer break-words"
           >
             {{ p.product_name }}
           </a>
-        </td>
-        <td class="py-3 px-4">{{ p.category.category }}</td>
-        <td class="py-3 px-4 text-xs">
-          {% for prop in p.properties.all %}
-            <span class="inline-block bg-gray-100 rounded px-2 py-0.5 mr-1 mb-1">
-              {{ prop.property_name }}: {{ prop.property_value }}
-            </span>
-          {% empty %}
-            <span class="text-gray-400">None</span>
-          {% endfor %}
-        </td>
-        <td class="py-3 px-4">{{ p.images.count }}/5</td>
-        <td class="py-3 px-4 text-right">
-          <a href="{% url 'inventory:product_edit' p.pk %}" class="text-blue-600 hover:underline text-xs font-medium">
-            Edit
-          </a>
-        </td>
-      </tr>
-    {% empty %}
+        </div>
+
+        <a
+          href="{% url 'inventory:product_edit' p.pk %}"
+          class="shrink-0 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+        >
+          Edit
+        </a>
+      </div>
+
+      <form
+        method="post"
+        action="{% url 'inventory:product_toggle_flags' p.pk %}"
+        hx-post="{% url 'inventory:product_toggle_flags' p.pk %}"
+        hx-target="#product-table"
+        hx-swap="innerHTML"
+        hx-include="[name='q'], [name='category']"
+        class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs"
+      >
+        {% csrf_token %}
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" name="is_publish" {% if p.is_publish %}checked{% endif %} class="rounded border-slate-300" />
+          <span>Publish</span>
+        </label>
+
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" name="is_featured" {% if p.is_featured %}checked{% endif %} class="rounded border-slate-300" />
+          <span>Featured</span>
+        </label>
+
+        <select name="featured_order" class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs">
+          <option value="0" {% if not p.is_featured or p.featured_order == 0 %}selected{% endif %}>Order: —</option>
+          <option value="1" {% if p.is_featured and p.featured_order == 1 %}selected{% endif %}>#1</option>
+          <option value="2" {% if p.is_featured and p.featured_order == 2 %}selected{% endif %}>#2</option>
+          <option value="3" {% if p.is_featured and p.featured_order == 3 %}selected{% endif %}>#3</option>
+        </select>
+
+        <button type="submit" class="ml-auto rounded bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 text-xs font-medium cursor-pointer">
+          Save
+        </button>
+      </form>
+
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        {% for prop in p.properties.all %}
+          <span class="inline-block rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5">
+            {{ prop.property_name }}: {{ prop.property_value }}
+          </span>
+        {% empty %}
+          <span class="text-slate-400 dark:text-slate-500 text-xs">No properties</span>
+        {% endfor %}
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
+        <span>Images</span>
+        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ p.images.count }}/5</span>
+      </div>
+    </div>
+  {% empty %}
+    <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500">
+      No products found.
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Desktop Table View (>= lg) -->
+<div class="hidden lg:block bg-white dark:bg-slate-900 rounded-xl shadow overflow-x-auto">
+  <table class="min-w-full text-left text-sm">
+    <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-600 dark:text-slate-300">
       <tr>
-        <td colspan="6" class="py-6 text-center text-gray-500">No products found.</td>
+        <th class="py-3 px-4">Product ID</th>
+        <th class="py-3 px-4">Product Name</th>
+        <th class="py-3 px-4">Category</th>
+        <th class="py-3 px-4">Properties</th>
+        <th class="py-3 px-4">Images</th>
+        <th class="py-3 px-4">Publish / Featured / Order</th>
+        <th class="py-3 px-4 text-right">Actions</th>
       </tr>
-    {% endfor %}
-  </tbody>
-</table>
+    </thead>
+    <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+      {% for p in products %}
+        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+          <td class="py-3 px-4 font-mono text-xs">{{ p.product_id }}</td>
+          <td class="py-3 px-4 font-medium">
+            <a
+              href="{% url 'inventory:product_detail' p.pk %}"
+              hx-get="{% url 'inventory:product_detail' p.pk %}"
+              hx-target="#productDetailPanel"
+              hx-swap="innerHTML"
+              onclick="openProductDetailPanel()"
+              class="font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              {{ p.product_name }}
+            </a>
+          </td>
+          <td class="py-3 px-4">{{ p.category.category }}</td>
+          <td class="py-3 px-4 text-xs">
+            {% for prop in p.properties.all %}
+              <span class="inline-block bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded px-2 py-0.5 mr-1 mb-1">
+                {{ prop.property_name }}: {{ prop.property_value }}
+              </span>
+            {% empty %}
+              <span class="text-slate-400">None</span>
+            {% endfor %}
+          </td>
+          <td class="py-3 px-4">{{ p.images.count }}/5</td>
+          <td class="py-3 px-4">
+            <form
+              method="post"
+              action="{% url 'inventory:product_toggle_flags' p.pk %}"
+              hx-post="{% url 'inventory:product_toggle_flags' p.pk %}"
+              hx-target="#product-table"
+              hx-swap="innerHTML"
+              hx-include="[name='q'], [name='category']"
+              class="flex items-center gap-2 text-xs"
+            >
+              {% csrf_token %}
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" name="is_publish" {% if p.is_publish %}checked{% endif %} class="rounded border-slate-300" />
+                <span>Pub</span>
+              </label>
+              <label class="inline-flex items-center gap-1 cursor-pointer">
+                <input type="checkbox" name="is_featured" {% if p.is_featured %}checked{% endif %} class="rounded border-slate-300" />
+                <span>Feat</span>
+              </label>
+              <select name="featured_order" class="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-1.5 py-1 text-xs">
+                <option value="0" {% if not p.is_featured or p.featured_order == 0 %}selected{% endif %}>—</option>
+                <option value="1" {% if p.is_featured and p.featured_order == 1 %}selected{% endif %}>#1</option>
+                <option value="2" {% if p.is_featured and p.featured_order == 2 %}selected{% endif %}>#2</option>
+                <option value="3" {% if p.is_featured and p.featured_order == 3 %}selected{% endif %}>#3</option>
+              </select>
+              <button type="submit" class="rounded bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 text-xs font-medium cursor-pointer">
+                Save
+              </button>
+            </form>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <a href="{% url 'inventory:product_edit' p.pk %}" class="text-blue-600 dark:text-blue-400 hover:underline text-xs font-medium">
+              Edit
+            </a>
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="7" class="py-6 text-center text-slate-500">No products found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

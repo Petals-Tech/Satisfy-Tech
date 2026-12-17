@@ -1,0 +1,300 @@
+{% load humanize %}
+<div
+  id="productDetailsRoot"
+  class="bg-white dark:bg-darkCard rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm space-y-8"
+  data-product-images='[{% for img in images %}"{{ img.image.url|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}]'
+>
+  <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+    <!-- Left: Main Product Image + Thumbnail Strip -->
+    <div class="md:col-span-5 space-y-3">
+      {% if images %}
+        <div
+          onclick="openProductImageModal(currentProductImageIndex)"
+          class="relative group rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4 flex items-center justify-center min-h-[280px] cursor-zoom-in"
+        >
+          <img
+            id="detailMainImage"
+            src="{{ images.0.image.url }}"
+            alt="{{ product.product_name }}"
+            class="max-h-64 w-auto object-contain rounded-lg transition-transform duration-200 group-hover:scale-[1.02]"
+          />
+          <button
+            type="button"
+            onclick="event.stopPropagation(); openProductImageModal(currentProductImageIndex);"
+            class="absolute bottom-2.5 right-2.5 rounded-md bg-slate-900/80 hover:bg-techBlue-600 text-white text-[11px] font-medium px-2.5 py-1 transition cursor-pointer"
+          >
+            Expand image
+          </button>
+        </div>
+
+        <!-- Thumbnail Strip -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          {% for img in images %}
+            <button
+              type="button"
+              onclick="selectProductThumbnail({{ forloop.counter0 }})"
+              class="detail-thumb-btn w-16 h-16 shrink-0 rounded-lg border-2 p-1 bg-white dark:bg-slate-800 transition cursor-pointer {% if forloop.first %}border-techBlue-600{% else %}border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100{% endif %}"
+              data-thumb-index="{{ forloop.counter0 }}"
+              aria-label="Preview image {{ forloop.counter }}"
+            >
+              <img src="{{ img.image.url }}" alt="{{ product.product_name }} thumbnail {{ forloop.counter }}" class="w-full h-full object-contain rounded" />
+            </button>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-xs text-slate-500">
+          No images uploaded for this product.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Product Header, Pricing & Shareable Link -->
+    <div class="md:col-span-7 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-techBlue-50 dark:bg-techBlue-500/15 text-techBlue-700 dark:text-techBlue-300 font-semibold px-2.5 py-1">
+            {{ product.product_id }}
+          </span>
+          <span class="rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium px-2.5 py-1">
+            {{ product.category.category }}
+          </span>
+        </div>
+
+        <a
+          href="{% url 'inventory:product_detail_slug' product.slug %}"
+          class="text-xs font-medium text-techBlue-600 dark:text-techBlue-400 hover:underline"
+        >
+          Direct Link: /p/{{ product.slug }}/
+        </a>
+      </div>
+
+      <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+        {{ product.product_name }}
+      </h2>
+
+      <div class="pt-1">
+        <span class="text-xs uppercase tracking-wider text-slate-500 block">
+          Current Selling Price
+        </span>
+        <span class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          ₦{{ scd_selling_price|default:current_price|floatformat:2|intcomma }}
+        </span>
+        {% if has_scd_price is False %}
+          <span class="block text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">
+            No current Selling price set for this product. Please contact us for pricing details.
+          </span>
+        {% endif %}
+      </div>
+
+      {% if product.product_description %}
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed pt-2 border-t border-slate-100 dark:border-slate-800">
+          {{ product.product_description }}
+        </p>
+      {% endif %}
+
+      <div class="pt-2 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onclick="inquireProduct('{{ product.product_name|escapejs }}')"
+          class="px-4 py-2.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+        >
+          Buy / Inquire Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Details / Specifications Section -->
+  <div class="border-t border-slate-200 dark:border-slate-800 pt-6 space-y-3">
+    <h3 class="text-base font-bold text-slate-900 dark:text-white">
+      Product details
+    </h3>
+
+    {% if properties %}
+      <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-700 dark:text-slate-200">
+        {% for prop in properties %}
+          <li>
+            <span class="font-semibold">{{ prop.property_name }}:</span> {{ prop.property_value }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-xs text-slate-500">No additional specifications recorded for this product.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Expanded Image Lightbox Modal with Left / Right Scroll Arrows -->
+<div
+  id="productImageLightboxModal"
+  data-twe-modal-init
+  onclick="if (event.target === this) closeProductImageModal();"
+  class="fixed inset-0 z-[9999] hidden flex items-center justify-center bg-slate-950/80 p-4 overflow-y-auto"
+  tabindex="-1"
+  aria-labelledby="productImageLightboxLabel"
+  aria-modal="true"
+  role="dialog"
+>
+  <div
+    data-twe-modal-dialog-ref
+    class="relative w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+  >
+    <!-- Header -->
+    <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+      <div>
+        <h4 class="text-sm font-bold text-slate-900 dark:text-white" id="productImageLightboxLabel">
+          Product Images — {{ product.product_name }}
+        </h4>
+        <p id="lightboxCounter" class="text-xs text-slate-500">
+          {% if images %}Image 1 of {{ images|length }}{% else %}No images{% endif %}
+        </p>
+      </div>
+      <button
+        type="button"
+        onclick="closeProductImageModal()"
+        aria-label="Close image viewer"
+        class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+      >
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Image Stage with Left & Right Arrow Buttons -->
+    <div class="relative flex items-center justify-center bg-slate-100 dark:bg-slate-950/70 p-6 min-h-[340px] sm:min-h-[420px]">
+      {% if images %}
+        <button
+          type="button"
+          onclick="event.stopPropagation(); stepProductImage(-1);"
+          aria-label="Previous image"
+          class="absolute left-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-md hover:bg-techBlue-600 hover:text-white hover:border-techBlue-600 transition cursor-pointer"
+        >
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <img
+          id="lightboxActiveImage"
+          src="{{ images.0.image.url }}"
+          alt="{{ product.product_name }}"
+          class="max-h-[380px] w-auto object-contain rounded-lg select-none"
+        />
+
+        <button
+          type="button"
+          onclick="event.stopPropagation(); stepProductImage(1);"
+          aria-label="Next image"
+          class="absolute right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-md hover:bg-techBlue-600 hover:text-white hover:border-techBlue-600 transition cursor-pointer"
+        >
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      {% endif %}
+    </div>
+
+    <!-- Lightbox Thumbnail Strip -->
+    {% if images %}
+      <div class="flex items-center justify-center gap-2 border-t border-slate-200 dark:border-slate-800 px-5 py-3 overflow-x-auto">
+        {% for img in images %}
+          <button
+            type="button"
+            onclick="event.stopPropagation(); setProductImageIndex({{ forloop.counter0 }});"
+            class="lightbox-thumb-btn w-14 h-14 shrink-0 rounded-lg border-2 p-1 bg-white dark:bg-slate-800 transition cursor-pointer {% if forloop.first %}border-techBlue-600{% else %}border-slate-200 dark:border-slate-700 opacity-70 hover:opacity-100{% endif %}"
+            data-lightbox-thumb="{{ forloop.counter0 }}"
+          >
+            <img src="{{ img.image.url }}" alt="{{ product.product_name }} {{ forloop.counter }}" class="w-full h-full object-contain rounded" />
+          </button>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+  (function () {
+    let galleryImages = [];
+    window.currentProductImageIndex = 0;
+
+    function updateThumbActiveStates(index) {
+      document.querySelectorAll(".detail-thumb-btn").forEach((btn) => {
+        const idx = Number(btn.dataset.thumbIndex);
+        if (idx === index) {
+          btn.classList.add("border-techBlue-600");
+          btn.classList.remove("border-slate-200", "dark:border-slate-700", "opacity-75");
+        } else {
+          btn.classList.remove("border-techBlue-600");
+          btn.classList.add("border-slate-200", "dark:border-slate-700", "opacity-75");
+        }
+      });
+
+      document.querySelectorAll(".lightbox-thumb-btn").forEach((btn) => {
+        const idx = Number(btn.dataset.lightboxThumb);
+        if (idx === index) {
+          btn.classList.add("border-techBlue-600");
+          btn.classList.remove("border-slate-200", "dark:border-slate-700", "opacity-70");
+        } else {
+          btn.classList.remove("border-techBlue-600");
+          btn.classList.add("border-slate-200", "dark:border-slate-700", "opacity-70");
+        }
+      });
+    }
+
+    window.setProductImageIndex = function (index) {
+      if (!galleryImages.length) return;
+      const total = galleryImages.length;
+      const normalized = ((index % total) + total) % total;
+      window.currentProductImageIndex = normalized;
+
+      const mainImg = document.getElementById("detailMainImage");
+      if (mainImg) mainImg.src = galleryImages[normalized];
+
+      const lightImg = document.getElementById("lightboxActiveImage");
+      if (lightImg) lightImg.src = galleryImages[normalized];
+
+      const counter = document.getElementById("lightboxCounter");
+      if (counter) counter.textContent = `Image ${normalized + 1} of ${total}`;
+
+      updateThumbActiveStates(normalized);
+    };
+
+    window.selectProductThumbnail = function (index) {
+      window.setProductImageIndex(index);
+    };
+
+    window.stepProductImage = function (delta) {
+      window.setProductImageIndex((window.currentProductImageIndex || 0) + delta);
+    };
+
+    window.openProductImageModal = function (index) {
+      if (!galleryImages.length) return;
+      window.setProductImageIndex(typeof index === "number" ? index : window.currentProductImageIndex || 0);
+      const modal = document.getElementById("productImageLightboxModal");
+      if (modal) modal.classList.remove("hidden");
+    };
+
+    window.closeProductImageModal = function () {
+      const modal = document.getElementById("productImageLightboxModal");
+      if (modal) modal.classList.add("hidden");
+    };
+
+    window.initProductImageGallery = function (scope) {
+      const root = (scope || document).querySelector("#productDetailsRoot");
+      if (!root) return;
+      try {
+        galleryImages = JSON.parse(root.dataset.productImages || "[]");
+      } catch (e) {
+        galleryImages = [];
+      }
+      window.currentProductImageIndex = 0;
+      if (galleryImages.length) {
+        window.setProductImageIndex(0);
+      }
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+      window.initProductImageGallery(document);
+    });
+  })();
+</script>

@@ -1036,3 +1036,57 @@ def receive_transfer_item(
         transfer_order.save(update_fields=["status"])
 
     return line_item
+
+@transaction.atomic
+def update_product_display_flags(
+    *,
+    product_id: int,
+    is_publish: bool,
+    is_featured: bool,
+    featured_order: int = 0,
+) -> Product:
+    product = Product.objects.select_for_update().get(pk=product_id)
+
+    if is_featured and not is_publish:
+        raise ValidationError("Unpublished products cannot be marked as featured.")
+
+    if is_featured:
+        if featured_order not in range(1, Product.MAX_FEATURED_PRODUCTS + 1):
+            raise ValidationError(
+                f"Featured order must be between 1 and {Product.MAX_FEATURED_PRODUCTS}."
+            )
+
+        order_taken = (
+            Product.objects.select_for_update()
+            .filter(is_featured=True, featured_order=featured_order)
+            .exclude(pk=product.pk)
+            .exists()
+        )
+        if order_taken:
+            raise ValidationError(
+                f"Featured order #{featured_order} is already assigned to another product."
+            )
+
+        other_featured_count = (
+            Product.objects.select_for_update()
+            .filter(is_featured=True)
+            .exclude(pk=product.pk)
+            .count()
+        )
+        if other_featured_count >= Product.MAX_FEATURED_PRODUCTS:
+            raise ValidationError(
+                f"Only {Product.MAX_FEATURED_PRODUCTS} products can be featured at once. "
+                "Unfeature one first."
+            )
+
+        product.is_publish = True
+        product.is_featured = True
+        product.featured_order = featured_order
+    else:
+        product.is_publish = is_publish
+        product.is_featured = False
+        product.featured_order = 0
+
+    product.full_clean()
+    product.save(update_fields=["is_publish", "is_featured", "featured_order"])
+    return product

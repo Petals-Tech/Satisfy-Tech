@@ -81,7 +81,7 @@ WSGI_APPLICATION = 'IT.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
-
+'''
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -92,6 +92,20 @@ DATABASES = {
         'PORT': config('PORT'),
     }
 }
+
+'''
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'SatisyTech',
+        'USER': 'Tayo',
+        'PASSWORD':'Favour9ja',
+        'HOST': 'localhost',
+        'PORT': '5432',
+    }
+}
+
+
 
 
 # Password validation

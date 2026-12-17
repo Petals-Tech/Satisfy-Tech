@@ -1,0 +1,141 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Our Services — Satisfy Info Tech{% endblock %}
+
+{% block content %}
+<div id="services-view" class="view-section">
+  <div class="text-center my-8">
+    <span class="text-xs font-bold text-techBlue-600 dark:text-techBlue-400 uppercase tracking-widest">Complete IT Solutions</span>
+    <h1 class="font-display text-4xl font-bold mt-1 text-slate-900 dark:text-slate-100">Our Services</h1>
+    <p class="text-slate-500 dark:text-slate-400 max-w-xl mx-auto text-sm mt-2">End-to-end computer hardware sales, technical repairs, document production, enterprise networking, and hands-on student training.</p>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-6">
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">01. Sales of Laptops, Printers & Accessories</h3>
+          <i class="fas fa-laptop-house text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">We stock brand-new and grade-A laptops, laser & inkjet printers, replacement screens, keyboards, chargers, RAM, SSD/HDD storage, flash drives, bags, and USB cables.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Tested & Warranty-Backed Devices</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Individual & Corporate Bulk Procurement</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Sales of Laptops, Printers & Accessories')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Request Quote <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">02. Repair of Laptops & Printers</h3>
+          <i class="fas fa-screwdriver-wrench text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Expert hardware troubleshooting and component-level repairs for all major laptop brands and office printers.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Motherboard Repair, Screen, Battery & Hinge Replacement</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Printer Roller, Fuser, Cartridge & Paper Jam Servicing</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Repair of Laptops & Printers')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Book Repair Diagnostics <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">03. Software Installations</h3>
+          <i class="fas fa-compact-disc text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Clean operating system deployments, driver updates, productivity suites, antivirus security, and specialized engineering/accounting software setup.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Windows, macOS & Linux Installation + Data Backup</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Microsoft Office, Antivirus & Device Driver Optimization</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Software Installations')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Schedule Installation <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">04. Printing of Large-Scale Documents</h3>
+          <i class="fas fa-print text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">High-volume, crisp color and monochrome document printing for architectural drawings, project reports, training manuals, and business proposals.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> High-Speed Commercial Laser & Wide-Format Output</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Bulk Discount Rates for Schools & Organizations</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Printing of Large-Scale Documents')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Order Bulk Print <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">05. Photocopy Machine Services</h3>
+          <i class="fas fa-copy text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Heavy-duty commercial photocopy machines available on-site for rapid, clear document duplication, collation, and binding.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Duplex High-Speed Photocopying & Scanning</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Immediate Walk-In & Contract Document Handling</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Photocopy Machine Services')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Inquire Walk-In / Bulk Rates <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">06. Setting Up Business & School Computer Systems</h3>
+          <i class="fas fa-school text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Turnkey deployment of computer laboratories for schools, CBT examination centers, cybercafes, and corporate offices.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Workstation Procurement, Desk Cabling & UPS Backup</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> CBT Exam Software & Server Configuration</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Setting Up Business & School Computer Systems')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Plan Your Setup <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">07. Student Training in Laptop Repair</h3>
+          <i class="fas fa-user-graduate text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Structured practical apprenticeship and certificate training teaching students how to diagnose, dismantle, solder, and repair laptops professionally.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Component Identification, Multimeter Testing & Soldering</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Screen, Keyboard, Charging Port & BIOS Repair</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('Student Training in Laptop Repair')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Apply for Training <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+
+    <div class="bg-white dark:bg-darkCard p-6 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-xl font-bold text-techBlue-600 dark:text-techBlue-400">08. System Networking Consultancy</h3>
+          <i class="fas fa-network-wired text-techBlue-500 text-xl"></i>
+        </div>
+        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">Professional LAN/WLAN architecture, router & switch configuration, shared network printing, and enterprise Wi-Fi coverage optimization.</p>
+        <ul class="text-xs text-slate-500 dark:text-slate-400 space-y-2 mb-5">
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Structured Ethernet Cabling & Rack Termination</li>
+          <li><i class="fas fa-check text-techBlue-500 me-2"></i> Network Security, IP Management & File Server Sharing</li>
+        </ul>
+      </div>
+      <button type="button" onclick="inquireService('System Networking Consultancy')" class="self-start text-xs font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline cursor-pointer">Book Network Consultation <i class="fas fa-arrow-right ms-1"></i></button>
+    </div>
+  </div>
+
+  <div class="text-center mt-8">
+    <a href="{% url 'inventory:home' %}" class="inline-block px-6 py-2.5 rounded-xl border border-techBlue-600 text-techBlue-600 hover:bg-techBlue-600 hover:text-white transition-all text-sm font-medium">
+      <i class="fas fa-arrow-left me-2"></i>Back to Home
+    </a>
+  </div>
+</div>
+{% endblock %}

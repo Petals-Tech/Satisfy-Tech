@@ -50,5 +50,6 @@ urlpatterns = [
     path("services/", views.services_view, name="services"),
     path("about/", views.about_view, name="about"),
     path("contact/", views.contact_view, name="contact"),
-    
+    path("inquiries/", views.inquiry_list_view, name="inquiry_list"),
+    path("inquiries/<int:pk>/", views.inquiry_detail_remark_view, name="inquiry_detail"),
 ]

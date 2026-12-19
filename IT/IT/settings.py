@@ -175,10 +175,11 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Add your production domain(s) here
 
-CSRF_TRUSTED_ORIGINS = [
-    'http://162.35.27.161',
-    # Add any other custom domains you might use
-]
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="http://127.0.0.1,http://localhost",
+    cast=Csv(),
+)
 
 USE_HTTPS = config('USE_HTTPS', default=False, cast=bool)
 SESSION_COOKIE_SECURE = USE_HTTPS

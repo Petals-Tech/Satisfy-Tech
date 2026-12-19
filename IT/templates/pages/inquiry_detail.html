@@ -1,0 +1,83 @@
+{% extends "storefront/base.html" %}
+
+{% block title %}Inquiry #{{ inquiry.pk }} — Satisfy Info Tech{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto my-8 space-y-6">
+  <div class="flex items-center justify-between gap-4">
+    <a href="{% url 'inventory:inquiry_list' %}" class="text-sm font-semibold text-techBlue-600 dark:text-techBlue-400 hover:underline">
+      &larr; Back to Inquiries
+    </a>
+    {% if inquiry.is_action %}
+      <span class="px-3 py-1 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+        Actioned (is_action = True)
+      </span>
+    {% else %}
+      <span class="px-3 py-1 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+        Pending Follow-up (is_action = False)
+      </span>
+    {% endif %}
+  </div>
+
+  {% if messages %}
+    <div class="space-y-2">
+      {% for message in messages %}
+        <div class="px-4 py-3 rounded-xl text-sm font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800">
+          {{ message }}
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="bg-white dark:bg-darkCard rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 p-6 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+      <h1 class="font-display text-xl font-bold text-slate-900 dark:text-slate-100">{{ inquiry.full_name }}</h1>
+      <span class="text-xs text-slate-500 dark:text-slate-400">
+        Submitted: {{ inquiry.submitted_at|date:"M d, Y · h:i A" }}
+      </span>
+    </div>
+    <p class="text-sm text-slate-600 dark:text-slate-300"><strong>Phone / Email:</strong> {{ inquiry.contact }}</p>
+    <p class="text-sm text-slate-600 dark:text-slate-300"><strong>Service / Category:</strong> {{ inquiry.service_category }}</p>
+    <div class="pt-2">
+      <span class="block text-xs font-semibold uppercase text-slate-400 mb-1">Details / Product Requested</span>
+      <p class="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-line">{{ inquiry.details }}</p>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-darkCard rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 p-6 space-y-4">
+    <h2 class="font-display text-base font-bold text-slate-900 dark:text-slate-100">
+      Follow-Up Remarks ({{ remarks|length }})
+    </h2>
+
+    <div class="space-y-3">
+      {% for r in remarks %}
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-4">
+          <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+            <span class="font-semibold text-slate-800 dark:text-slate-200">
+              {{ r.author.get_full_name|default:r.author.username|default:"Staff" }}
+            </span>
+            <span>{{ r.created_at|date:"M d, Y · h:i A" }}</span>
+          </div>
+          <p class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line">{{ r.comment }}</p>
+        </div>
+      {% empty %}
+        <p class="text-sm text-slate-500 dark:text-slate-400">No follow-up remarks added yet.</p>
+      {% endfor %}
+    </div>
+
+    <form method="post" class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+      {% csrf_token %}
+      <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Add Follow-Up Remark</label>
+      {{ remark_form.comment }}
+      {% if remark_form.comment.errors %}
+        <p class="text-xs text-red-500">{{ remark_form.comment.errors|join:", " }}</p>
+      {% endif %}
+      <div class="flex justify-end">
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold cursor-pointer">
+          Save Remark &amp; Mark Actioned
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

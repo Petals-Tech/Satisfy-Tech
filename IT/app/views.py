@@ -104,7 +104,7 @@ def _get_filtered_products(request):
     return qs, q, selected_category
 
 
-@login_required
+@login_required(login_url="login")
 def product_list(request):
     products, q, selected_category = _get_filtered_products(request)
     categories = ProductCategory.objects.order_by("category")
@@ -122,7 +122,7 @@ def product_list(request):
     return render(request, "pages/product_list.html", context)
 
 
-@login_required
+@login_required(login_url="login")
 @require_POST
 def product_toggle_flags(request, pk: int):
     product = get_object_or_404(Product, pk=pk)
@@ -617,7 +617,7 @@ def invoice_list(request):
     
 '''
 
-@login_required
+@login_required(login_url="login")
 def invoice_list(request):
     stores = Store.objects.order_by("store")
     selected_store_id = (request.GET.get("store") or "").strip()
@@ -661,7 +661,7 @@ def invoice_detail(request, pk):
     )
     return render(request, "pages/invoice_detail.html", {"invoice": invoice})
 
-@login_required
+@login_required(login_url="login")
 def invoice_product_profit(request):
     lines = (
         InvoiceLine.objects.select_related(
@@ -1175,7 +1175,7 @@ def services_view(request):
 def about_view(request):
     return render(request, "storefront/about.html", {"active_page": "about"})
 
-
+'''
 def contact_view(request):
     selected_service = (request.GET.get("service") or "").strip()
     requested_product = (request.GET.get("product") or "").strip()
@@ -1214,6 +1214,110 @@ def contact_view(request):
         },
     )
 
+
+'''
+
+SERVICE_OPTIONS = [
+    "Sales of Laptops, Printers & Accessories",
+    "Repair of Laptops & Printers",
+    "Software Installations",
+    "Printing of Large-Scale Documents",
+    "Photocopy Machine Services",
+    "Setting Up Business & School Computer Systems",
+    "Student Training in Laptop Repair",
+    "System Networking Consultancy",
+]
+
+
+def contact_view(request):
+    selected_service = (request.GET.get("service") or "").strip()
+    requested_product = (request.GET.get("product") or "").strip()
+
+    initial_message = ""
+    if requested_product:
+        if not selected_service:
+            selected_service = "Sales of Laptops, Printers & Accessories"
+        initial_message = (
+            f"Hello Satisfy Info Tech, I would like to purchase / check availability for: {requested_product}."
+        )
+    elif selected_service:
+        initial_message = (
+            f"Hello Satisfy Info Tech, I would like more information regarding: {selected_service}."
+        )
+
+    if request.method == "POST":
+        form = ServiceInquiryForm(request.POST)
+        if form.is_valid():
+            inquiry = form.save(commit=False)
+            inquiry.is_action = False
+            inquiry.save()
+            messages.success(
+                request,
+                "Thank you! Your request has been received by Satisfy Info Tech. Our team will reach out shortly.",
+            )
+            return redirect("inventory:contact")
+        selected_service = (request.POST.get("service_category") or selected_service).strip()
+        initial_message = request.POST.get("details") or initial_message
+        messages.error(request, "Please correct the errors below and resubmit your request.")
+    else:
+        form = ServiceInquiryForm(
+            initial={
+                "service_category": selected_service,
+                "details": initial_message,
+            }
+        )
+
+    return render(
+        request,
+        "storefront/contact.html",
+        {
+            "active_page": "contact",
+            "form": form,
+            "service_options": SERVICE_OPTIONS,
+            "selected_service": selected_service,
+            "initial_message": initial_message,
+        },
+    )
+
+
+@login_required(login_url="login")
+def inquiry_list_view(request):
+    inquiries = ServiceInquiry.objects.prefetch_related("remarks__author").all()
+    return render(
+        request,
+        "pages/inquiry_list.html",
+        {"inquiries": inquiries},
+    )
+
+
+@login_required(login_url="login")
+def inquiry_detail_remark_view(request, pk: int):
+    inquiry = get_object_or_404(
+        ServiceInquiry.objects.prefetch_related("remarks__author"),
+        pk=pk,
+    )
+
+    if request.method == "POST":
+        remark_form = InquiryRemarkForm(request.POST)
+        if remark_form.is_valid():
+            remark = remark_form.save(commit=False)
+            remark.inquiry = inquiry
+            remark.author = request.user
+            remark.save()
+            messages.success(request, "Follow-up remark saved and status updated to Actioned.")
+            return redirect("inventory:inquiry_detail", pk=inquiry.pk)
+    else:
+        remark_form = InquiryRemarkForm()
+
+    return render(
+        request,
+        "pages/inquiry_detail.html",
+        {
+            "inquiry": inquiry,
+            "remarks": inquiry.remarks.all(),
+            "remark_form": remark_form,
+        },
+    )
 
 def healthcheck(request):
     return redirect("inventory:inventory_store_list")

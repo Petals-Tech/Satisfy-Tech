@@ -56,30 +56,80 @@
     <!-- Form Panel -->
     <div class="lg:col-span-7 bg-white dark:bg-darkCard p-8 rounded-3xl shadow-md border border-slate-100 dark:border-slate-800">
       <h3 class="font-display text-2xl font-bold mb-6 text-slate-900 dark:text-slate-100">Send an Order or Service Inquiry</h3>
-      <form onsubmit="event.preventDefault(); alert('Thank you! Your request has been received by Satisfy Info Tech. Our team will reach out shortly.');" class="space-y-4">
+
+      {% if messages %}
+        <div class="mb-4 space-y-2">
+          {% for message in messages %}
+            <div class="px-4 py-3 rounded-xl text-sm font-medium {% if message.tags == 'success' %}bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800{% else %}bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-200 border border-red-300 dark:border-red-800{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'inventory:contact' %}" class="space-y-4">
+        {% csrf_token %}
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
-            <input type="text" required placeholder="Enter your name" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+            <input
+              type="text"
+              name="full_name"
+              value="{{ form.full_name.value|default:'' }}"
+              required
+              placeholder="Enter your name"
+              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500"
+            >
+            {% if form.full_name.errors %}
+              <p class="text-xs text-red-500 mt-1">{{ form.full_name.errors|join:", " }}</p>
+            {% endif %}
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Phone / Email Address</label>
-            <input type="text" required placeholder="Phone number or email" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+            <input
+              type="text"
+              name="contact"
+              value="{{ form.contact.value|default:'' }}"
+              required
+              placeholder="Phone number or email"
+              class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500"
+            >
+            {% if form.contact.errors %}
+              <p class="text-xs text-red-500 mt-1">{{ form.contact.errors|join:", " }}</p>
+            {% endif %}
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Service or Product Category</label>
-          <select id="contact-service-select" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">
+          <select
+            id="contact-service-select"
+            name="service_category"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500"
+          >
             {% for opt in service_options %}
-              <option value="{{ opt }}" {% if selected_service == opt %}selected{% endif %}>{{ opt }}</option>
+              <option value="{{ opt }}" {% if form.service_category.value == opt or selected_service == opt %}selected{% endif %}>{{ opt }}</option>
             {% endfor %}
           </select>
+          {% if form.service_category.errors %}
+            <p class="text-xs text-red-500 mt-1">{{ form.service_category.errors|join:", " }}</p>
+          {% endif %}
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Details / Product Requested</label>
-          <textarea id="contact-message" rows="4" required placeholder="Specify item name, quantity, fault description, or training inquiry..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500">{{ initial_message }}</textarea>
+          <textarea
+            id="contact-message"
+            name="details"
+            rows="4"
+            required
+            placeholder="Specify item name, quantity, fault description, or training inquiry..."
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-techBlue-500"
+          >{{ form.details.value|default:initial_message }}</textarea>
+          {% if form.details.errors %}
+            <p class="text-xs text-red-500 mt-1">{{ form.details.errors|join:", " }}</p>
+          {% endif %}
         </div>
 
         <button type="submit" class="w-full py-3.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white font-medium text-sm transition-all shadow-md cursor-pointer">

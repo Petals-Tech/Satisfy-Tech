@@ -366,3 +366,27 @@ class ReceiveTransferItemForm(forms.Form):
             }
         ),
     )
+
+class ServiceInquiryForm(forms.ModelForm):
+    class Meta:
+        model = ServiceInquiry
+        fields = ["full_name", "contact", "service_category", "details"]
+
+
+class InquiryRemarkForm(forms.ModelForm):
+    class Meta:
+        model = InquiryRemark
+        fields = ["comment"]
+        widgets = {
+            "comment": forms.Textarea(
+                attrs={
+                    "rows": 3,
+                    "placeholder": "Enter follow-up update, customer feedback, or resolution note...",
+                    "class": (
+                        "w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 "
+                        "border border-slate-200 dark:border-slate-700 text-sm "
+                        "focus:outline-none focus:border-techBlue-500"
+                    ),
+                }
+            )
+        }

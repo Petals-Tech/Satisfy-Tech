@@ -923,3 +923,50 @@ class TransferLineItem(models.Model):
 
     def __str__(self):
         return f"{self.transfer_quantity}x {self.product.product_name} on {self.transfer_order.transfer_id}"
+    
+class ServiceInquiry(models.Model):
+    full_name = models.CharField(max_length=150)
+    contact = models.CharField(max_length=150)
+    service_category = models.CharField(max_length=150)
+    details = models.TextField()
+
+    is_action = models.BooleanField(default=False, db_index=True)
+    submitted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+
+    def __str__(self):
+        return f"{self.full_name} — {self.service_category} ({self.submitted_at:%Y-%m-%d %H:%M})"
+
+
+class InquiryRemark(models.Model):
+    inquiry = models.ForeignKey(
+        ServiceInquiry,
+        on_delete=models.CASCADE,
+        related_name="remarks",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="inquiry_remarks",
+    )
+    comment = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if not self.inquiry.is_action:
+                self.inquiry.is_action = True
+                self.inquiry.save(update_fields=["is_action", "updated_at"])
+
+    def __str__(self):
+        who = self.author.get_username() if self.author else "Staff"
+        return f"Remark by {who} on #{self.inquiry_id} at {self.created_at:%Y-%m-%d %H:%M}"

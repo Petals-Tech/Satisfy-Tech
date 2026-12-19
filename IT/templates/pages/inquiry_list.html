@@ -1,0 +1,63 @@
+{% extends "pages/base.html" %}
+
+{% block title %}Inquiries — Satisfy Info Tech{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto my-8 space-y-6">
+  <div class="flex items-center justify-between">
+    <h1 class="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">Order &amp; Service Inquiries</h1>
+    <span class="text-xs text-slate-500 dark:text-slate-400">Total: {{ inquiries|length }}</span>
+  </div>
+
+  <div class="bg-white dark:bg-darkCard rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 overflow-x-auto">
+    <table class="w-full text-left border-collapse text-sm">
+      <thead>
+        <tr class="border-b border-slate-200 dark:border-slate-800 text-xs uppercase text-slate-500 dark:text-slate-400">
+          <th class="py-3.5 px-4">Submitted</th>
+          <th class="py-3.5 px-4">Customer</th>
+          <th class="py-3.5 px-4">Contact</th>
+          <th class="py-3.5 px-4">Category</th>
+          <th class="py-3.5 px-4">Remarks</th>
+          <th class="py-3.5 px-4">Status</th>
+          <th class="py-3.5 px-4 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for item in inquiries %}
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              {{ item.submitted_at|date:"M d, Y · h:i A" }}
+            </td>
+            <td class="py-3.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{{ item.full_name }}</td>
+            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">{{ item.contact }}</td>
+            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">{{ item.service_category }}</td>
+            <td class="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">{{ item.remarks.count }}</td>
+            <td class="py-3.5 px-4">
+              {% if item.is_action %}
+                <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  Actioned
+                </span>
+              {% else %}
+                <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  Pending
+                </span>
+              {% endif %}
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              <a href="{% url 'inventory:inquiry_detail' item.pk %}" class="px-3 py-1.5 rounded-lg bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold">
+                View &amp; Remark
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="py-8 px-4 text-center text-sm text-slate-500 dark:text-slate-400">
+              No inquiries submitted yet.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

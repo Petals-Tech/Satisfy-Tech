@@ -4,7 +4,11 @@ from . import views
 urlpatterns = [
     
     path('',views.home, name="home"),
-    path("inventory/", views.inventory_store_list, name="inventory_store_list"),
+    # Store Inventory Balances
+    path("inventory/stores/", views.inventory_store_list, name="inventory_store_list"),
+    path("inventory/stores/export/excel/", views.inventory_store_export_excel, name="inventory_store_export_excel"),
+    path("inventory/stores/summary/", views.inventory_store_summary, name="inventory_store_summary"),
+    
     path("stores/new/", views.store_create, name="store_create"),
     path("categories/new/", views.category_create, name="category_create"),
     path("stores/<int:pk>/toggle-active/", views.store_toggle_active, name="store_toggle_active"),
@@ -52,4 +56,8 @@ urlpatterns = [
     path("contact/", views.contact_view, name="contact"),
     path("inquiries/", views.inquiry_list_view, name="inquiry_list"),
     path("inquiries/<int:pk>/", views.inquiry_detail_remark_view, name="inquiry_detail"),
+    
+    # Reusable Excel Exports (Products & Service Inquiries)
+    path("products/export/excel/", views.products_export_excel, name="products_export_excel"),
+    path("inquiries/export/excel/", views.inquiries_export_excel, name="inquiries_export_excel"),
 ]

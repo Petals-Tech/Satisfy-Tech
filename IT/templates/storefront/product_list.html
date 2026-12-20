@@ -88,13 +88,10 @@
           </div>
           <button
             type="button"
-            hx-get="{% url 'inventory:product_detail_drawer' item.slug %}"
-            hx-target="#productDetailDrawer"
-            hx-swap="innerHTML"
-            onclick="openProductDetailPanel()"
-            class="px-3.5 py-2 rounded-lg bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            onclick="inquireProduct('{{ item.product_name|escapejs }}')"
+            class="px-4 py-2.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
           >
-            Buy / Inquire
+            Buy / Inquire Now
           </button>
         </div>
       </div>

@@ -2,11 +2,12 @@ import logging
 import requests # <--- Make sure to import this at the top
 import concurrent.futures # <-- Add this to the top of your views.py
 import json # Ensure this is at the top of views.py
+from io import BytesIO
 from decimal import Decimal
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Q, Count, Sum
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth import get_user_model
@@ -343,34 +344,123 @@ def transaction_create(request):
     return render(request, "pages/transaction_form.html", context)
 
 
-@login_required(login_url='login')
+def _xlsx_response(buf: BytesIO, prefix: str) -> HttpResponse:
+    stamp = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M")
+    filename = f"{prefix}_{stamp}.xlsx"
+    response = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required(login_url="login")
 def inventory_store_list(request):
-    store_id = request.GET.get("store", "").strip()
-    q = request.GET.get("q", "").strip()
+    can_switch = can_switch_stores(request.user)
+    balances, store_id, q = get_filtered_store_balances(
+        user=request.user,
+        can_switch=can_switch,
+        store_id=request.GET.get("store", ""),
+        q=request.GET.get("q", ""),
+    )
 
-    balances = InventoryStore.objects.select_related("product", "product__category", "product_store")
+    if request.GET.get("export") == "excel":
+        return inventory_store_export_excel(request)
 
-    if not can_switch_stores(request.user):
-        if request.user.store_id:
-            balances = balances.filter(product_store_id=request.user.store_id)
-    elif store_id:
-        balances = balances.filter(product_store_id=store_id)
+    paginator, page_obj = paginate_queryset(balances, request.GET.get("page"), per_page=3)
 
-    if q:
-        balances = balances.filter(
-            Q(product__product_id__icontains=q) | Q(product__product_name__icontains=q)
-        )
+    stores = Store.objects.filter(is_active=True)
+    if not can_switch and getattr(request.user, "store_id", None):
+        stores = stores.filter(pk=request.user.store_id)
 
     context = {
-        "balances": balances,
-        "stores": Store.objects.filter(is_active=True),
+        "balances": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "stores": stores,
         "selected_store": store_id,
         "q": q,
+        "can_switch_stores": can_switch,
     }
     if request.headers.get("HX-Request"):
         return render(request, "partials/inventory_store_table_partial.html", context)
     return render(request, "pages/inventory_store_list.html", context)
 
+
+@login_required(login_url="login")
+def inventory_store_export_excel(request):
+    can_switch = can_switch_stores(request.user)
+    balances, _, _ = get_filtered_store_balances(
+        user=request.user,
+        can_switch=can_switch,
+        store_id=request.GET.get("store", ""),
+        q=request.GET.get("q", ""),
+    )
+    buf = build_store_balances_workbook(balances)
+    return _xlsx_response(buf, "store_inventory_balances")
+
+
+@login_required(login_url="login")
+def inventory_store_summary(request):
+    can_switch = can_switch_stores(request.user)
+    balances, store_id, q = get_filtered_store_balances(
+        user=request.user,
+        can_switch=can_switch,
+        store_id=request.GET.get("store", ""),
+        q=request.GET.get("q", ""),
+    )
+
+    total_records = balances.count()
+    zero_or_negative_count = balances.filter(balance__lte=0).count()
+    total_units = balances.aggregate(total=Sum("balance"))["total"] or 0
+
+    return JsonResponse({
+        "can_switch_stores": can_switch,
+        "store_id": store_id,
+        "q": q,
+        "total_records": total_records,
+        "zero_or_negative_count": zero_or_negative_count,
+        "total_units": total_units,
+    })
+
+
+@login_required(login_url="login")
+def products_export_excel(request):
+    q = (request.GET.get("q") or "").strip()
+    category_id = (request.GET.get("category") or "").strip()
+
+    products = Product.objects.select_related("category").order_by("product_id")
+    if category_id:
+        products = products.filter(category_id=category_id)
+    if q:
+        products = products.filter(
+            Q(product_id__icontains=q) | Q(product_name__icontains=q)
+        )
+
+    buf = build_products_workbook(products)
+    return _xlsx_response(buf, "products_catalog")
+
+
+@login_required(login_url="login")
+def inquiries_export_excel(request):
+    status = (request.GET.get("status") or "").strip()
+    q = (request.GET.get("q") or "").strip()
+
+    inquiries = ServiceInquiry.objects.annotate(remarks_count=Count("remarks"))
+    if status == "pending":
+        inquiries = inquiries.filter(is_action=False)
+    elif status == "actioned":
+        inquiries = inquiries.filter(is_action=True)
+    if q:
+        inquiries = inquiries.filter(
+            Q(full_name__icontains=q)
+            | Q(contact__icontains=q)
+            | Q(service_category__icontains=q)
+        )
+
+    buf = build_inquiries_workbook(inquiries)
+    return _xlsx_response(buf, "service_inquiries")
 
 @login_required(login_url="login")
 def store_create(request):

@@ -6,11 +6,107 @@ from django.db.models import F, IntegerField, Q, Sum, Value
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from .utils import parse_date_range
-
+from django.core.paginator import Paginator
+from io import BytesIO
 from .models import *
 from access.models import *
 from .utils import *
 
+def can_switch_stores(user) -> bool:
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return True
+    role = (getattr(user, "role", "") or "").upper()
+    return role in {"ADMIN", "MANAGER"}
+
+def paginate_queryset(queryset, page_number, per_page: int = 3):
+    paginator = Paginator(queryset, per_page)
+    raw_page = "" if page_number is None else str(page_number).strip()
+    page_obj = paginator.get_page(raw_page or 1)
+    return paginator, page_obj
+
+STORE_BALANCE_COLUMNS = [
+    ("Product ID", lambda item: item.product.product_id),
+    ("Product Name", lambda item: item.product.product_name),
+    ("Category", lambda item: item.product.category.category if item.product.category else ""),
+    ("Product Store", lambda item: item.product_store.store if item.product_store else ""),
+    ("Balance", lambda item: item.balance),
+]
+
+PRODUCT_CATALOG_COLUMNS = [
+    ("Product ID", lambda p: p.product_id),
+    ("Slug", lambda p: p.slug),
+    ("Product Name", lambda p: p.product_name),
+    ("Category", lambda p: p.category.category if p.category else ""),
+    ("Unit Price", lambda p: p.unit_price),
+    ("Published", lambda p: "Yes" if p.is_publish else "No"),
+    ("Featured", lambda p: "Yes" if p.is_featured else "No"),
+]
+
+SERVICE_INQUIRY_COLUMNS = [
+    ("ID", lambda q: q.pk),
+    ("Submitted At", lambda q: q.submitted_at.strftime("%Y-%m-%d %H:%M") if q.submitted_at else ""),
+    ("Full Name", lambda q: q.full_name),
+    ("Contact", lambda q: q.contact),
+    ("Category", lambda q: q.service_category),
+    ("Actioned", lambda q: "Yes" if q.is_action else "No"),
+    ("Remarks Count", lambda q: q.remarks.count()),
+    ("Details", lambda q: q.details),
+]
+
+
+def build_store_balances_workbook(balances) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=balances,
+        sheet_title="Store Inventory Balances",
+        columns=STORE_BALANCE_COLUMNS,
+    )
+
+
+def build_products_workbook(products) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=products,
+        sheet_title="Products Catalog",
+        columns=PRODUCT_CATALOG_COLUMNS,
+    )
+
+
+def build_inquiries_workbook(inquiries) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=inquiries,
+        sheet_title="Service Inquiries",
+        columns=SERVICE_INQUIRY_COLUMNS,
+    )
+
+def get_filtered_store_balances(
+    *,
+    user,
+    can_switch: bool,
+    store_id: str = "",
+    q: str = "",
+):
+    store_id = (store_id or "").strip()
+    q = (q or "").strip()
+
+    balances = (
+        InventoryStore.objects.select_related("product", "product__category", "product_store")
+        .order_by("product__product_id", "product_store__store")
+    )
+
+    if not can_switch:
+        if getattr(user, "store_id", None):
+            balances = balances.filter(product_store_id=user.store_id)
+        store_id = str(getattr(user, "store_id", None) or "")
+    elif store_id:
+        balances = balances.filter(product_store_id=store_id)
+
+    if q:
+        balances = balances.filter(
+            Q(product__product_id__icontains=q) | Q(product__product_name__icontains=q)
+        )
+
+    return balances, store_id, q
 
 def allocate_next_product_id(category: ProductCategory) -> str:
     """

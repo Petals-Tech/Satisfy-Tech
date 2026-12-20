@@ -3,34 +3,127 @@
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-  <h1 class="text-2xl font-bold">Store Inventory Balances</h1>
-  <div class="flex flex-wrap gap-2">
+  <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Store Inventory Balances</h1>
+
+  <div class="flex flex-wrap items-center gap-2">
     <input type="search"
+           id="store-balance-q"
            name="q"
            value="{{ q }}"
            placeholder="Search product ID or name..."
            hx-get="{% url 'inventory:inventory_store_list' %}"
-           hx-trigger="keyup changed delay:300ms"
+           hx-vals='{"page": "1"}'
+           hx-trigger="keyup changed delay:300ms, search"
            hx-target="#store-balance-table"
            hx-include="[name='store']"
-           class="rounded border border-gray-300 px-3 py-2 text-sm bg-white" />
-    <select name="store"
+           class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500" />
+
+    <select id="store-balance-store"
+            name="store"
             hx-get="{% url 'inventory:inventory_store_list' %}"
+            hx-vals='{"page": "1"}'
             hx-trigger="change"
             hx-target="#store-balance-table"
             hx-include="[name='q']"
-            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white">
-      <option value="">All Accessible Stores</option>
+            {% if not can_switch_stores %}disabled{% endif %}
+            class="rounded-xl border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 disabled:opacity-60">
+      {% if can_switch_stores %}
+        <option value="">All Accessible Stores</option>
+      {% endif %}
       {% for s in stores %}
         <option value="{{ s.pk }}" {% if selected_store == s.pk|stringformat:"s" %}selected{% endif %}>
           {{ s.store }}
         </option>
       {% endfor %}
     </select>
+
+    <a id="export-excel-btn"
+       href="{% url 'inventory:inventory_store_export_excel' %}{% if selected_store or q %}?{% if selected_store %}store={{ selected_store|urlencode }}{% if q %}&{% endif %}{% endif %}{% if q %}q={{ q|urlencode }}{% endif %}{% endif %}"
+       class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-sm font-semibold shadow-sm transition">
+      <i class="fas fa-file-excel"></i>
+      Export Excel
+    </a>
   </div>
 </div>
 
-<div id="store-balance-table" class="bg-white rounded-lg shadow overflow-x-auto">
+<!-- Live Summary Strip -->
+<div id="store-balance-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Filtered Records</span>
+    <p id="summary-total-records" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">—</p>
+  </div>
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Zero / Negative Stock</span>
+    <p id="summary-zero-negative" class="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">—</p>
+  </div>
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+    <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Units</span>
+    <p id="summary-total-units" class="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">—</p>
+  </div>
+</div>
+
+<!-- Mobile Cards + Desktop Table + Pagination -->
+<div id="store-balance-table" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
   {% include "partials/inventory_store_table_partial.html" %}
 </div>
+
+<script>
+  (function () {
+    const baseExportUrl = "{% url 'inventory:inventory_store_export_excel' %}";
+    const summaryUrl = "{% url 'inventory:inventory_store_summary' %}";
+
+    function buildFilterParams() {
+      const qInput = document.getElementById("store-balance-q");
+      const storeSelect = document.getElementById("store-balance-store");
+      const params = new URLSearchParams();
+      if (storeSelect && storeSelect.value) params.set("store", storeSelect.value);
+      if (qInput && qInput.value.trim()) params.set("q", qInput.value.trim());
+      return params;
+    }
+
+    function syncExportLink() {
+      const btn = document.getElementById("export-excel-btn");
+      if (!btn) return;
+      const qs = buildFilterParams().toString();
+      btn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    async function refreshStoreSummary() {
+      const qs = buildFilterParams().toString();
+      const url = qs ? `${summaryUrl}?${qs}` : summaryUrl;
+
+      try {
+        const res = await fetch(url, {
+          headers: { "X-Requested-With": "XMLHttpRequest" },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const totalRecords = document.getElementById("summary-total-records");
+        const zeroNegative = document.getElementById("summary-zero-negative");
+        const totalUnits = document.getElementById("summary-total-units");
+
+        if (totalRecords) totalRecords.textContent = data.total_records;
+        if (zeroNegative) zeroNegative.textContent = data.zero_or_negative_count;
+        if (totalUnits) totalUnits.textContent = data.total_units;
+      } catch (e) {}
+    }
+
+    function syncAll() {
+      syncExportLink();
+      refreshStoreSummary();
+    }
+
+    document.addEventListener("DOMContentLoaded", syncAll);
+    document.addEventListener("input", function (e) {
+      if (e.target && e.target.id === "store-balance-q") syncAll();
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target && e.target.id === "store-balance-store") syncAll();
+    });
+    document.addEventListener("htmx:afterSwap", function (e) {
+      if (e.target && e.target.id === "store-balance-table") syncAll();
+    });
+  })();
+</script>
 {% endblock %}

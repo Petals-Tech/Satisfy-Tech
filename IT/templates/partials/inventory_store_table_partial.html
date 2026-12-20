@@ -1,28 +1,105 @@
-<table class="min-w-full text-left text-sm">
-  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
-    <tr>
-      <th class="py-3 px-4">Product ID</th>
-      <th class="py-3 px-4">Product Name</th>
-      <th class="py-3 px-4">Category</th>
-      <th class="py-3 px-4">Product Store</th>
-      <th class="py-3 px-4 text-right">Balance</th>
-    </tr>
-  </thead>
-  <tbody class="divide-y">
-    {% for item in balances %}
-      <tr>
-        <td class="py-3 px-4 font-mono text-xs">{{ item.product.product_id }}</td>
-        <td class="py-3 px-4 font-medium">{{ item.product.product_name }}</td>
-        <td class="py-3 px-4">{{ item.product.category.category }}</td>
-        <td class="py-3 px-4">{{ item.product_store.store }}</td>
-        <td class="py-3 px-4 text-right font-bold {% if item.balance <= 0 %}text-red-600{% else %}text-green-700{% endif %}">
+<!-- Mobile Card View (< md) -->
+<div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+  {% for item in balances %}
+    <div class="p-4 space-y-2">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ item.product.product_id }}</span>
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ item.product.product_name }}</h3>
+        </div>
+        <span class="text-base font-extrabold shrink-0 {% if item.balance <= 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">
           {{ item.balance }}
-        </td>
-      </tr>
-    {% empty %}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span><strong class="text-slate-700 dark:text-slate-300">Category:</strong> {{ item.product.category.category }}</span>
+        <span><strong class="text-slate-700 dark:text-slate-300">Store:</strong> {{ item.product_store.store }}</span>
+      </div>
+    </div>
+  {% empty %}
+    <div class="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+      No inventory balance records found.
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Desktop Table View (>= md) -->
+<div class="hidden md:block overflow-x-auto">
+  <table class="min-w-full text-left text-sm">
+    <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs uppercase text-slate-600 dark:text-slate-300">
       <tr>
-        <td colspan="5" class="py-6 text-center text-gray-500">No inventory balance records found.</td>
+        <th class="py-3 px-4">Product ID</th>
+        <th class="py-3 px-4">Product Name</th>
+        <th class="py-3 px-4">Category</th>
+        <th class="py-3 px-4">Product Store</th>
+        <th class="py-3 px-4 text-right">Balance</th>
       </tr>
-    {% endfor %}
-  </tbody>
-</table>
+    </thead>
+    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for item in balances %}
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <td class="py-3 px-4 font-mono text-xs text-slate-600 dark:text-slate-300">{{ item.product.product_id }}</td>
+          <td class="py-3 px-4 font-medium text-slate-900 dark:text-white">{{ item.product.product_name }}</td>
+          <td class="py-3 px-4 text-slate-600 dark:text-slate-300">{{ item.product.category.category }}</td>
+          <td class="py-3 px-4 text-slate-600 dark:text-slate-300">{{ item.product_store.store }}</td>
+          <td class="py-3 px-4 text-right font-bold {% if item.balance <= 0 %}text-red-600 dark:text-red-400{% else %}text-emerald-700 dark:text-emerald-400{% endif %}">
+            {{ item.balance }}
+          </td>
+        </tr>
+      {% empty %}
+        <tr>
+          <td colspan="5" class="py-6 text-center text-slate-500 dark:text-slate-400">No inventory balance records found.</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination Footer -->
+{% if page_obj and page_obj.paginator.count > 0 %}
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+    <div>
+      Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+      of <span class="font-semibold">{{ page_obj.paginator.count }}</span> records
+      (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div class="flex items-center gap-1.5">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+             hx-get="{% url 'inventory:inventory_store_list' %}?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+             hx-target="#store-balance-table"
+             hx-swap="innerHTML"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+            Prev
+          </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+          {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+            <a href="?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:inventory_store_list' %}?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-target="#store-balance-table"
+               hx-swap="innerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+              {{ num }}
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+             hx-get="{% url 'inventory:inventory_store_list' %}?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+             hx-target="#store-balance-table"
+             hx-swap="innerHTML"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+            Next
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endif %}

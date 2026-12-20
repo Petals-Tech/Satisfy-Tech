@@ -4,6 +4,14 @@ from django.core.files.base import ContentFile
 from PIL import Image
 from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
+from collections.abc import Callable, Iterable, Sequence
+from io import BytesIO
+import re
+from typing import Any
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from django.db.models import Q
 from datetime import datetime, time
 from django.utils import timezone
@@ -292,4 +300,69 @@ def get_transfer_available_products(store: Store | None):
     Returns products with available stock > 0 in `store` for out-transfer selection.
     """
     return get_available_products_for_store(store)
+
+def _sanitize_sheet_title(title: str) -> str:
+    cleaned = re.sub(r"[\[\]:*?/\\]", "", (title or "Sheet").strip())
+    return (cleaned or "Sheet")[:31]
+
+
+def build_xlsx_workbook(
+    *,
+    sheet_title: str,
+    headers: Sequence[str],
+    rows: Iterable[Sequence[Any]],
+    freeze_header: bool = True,
+    auto_width: bool = True,
+    max_col_width: int = 48,
+) -> BytesIO:
+    """Build an .xlsx workbook in memory from headers and row sequences."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = _sanitize_sheet_title(sheet_title)
+
+    header_font = Font(bold=True, color="FFFFFF")
+    header_fill = PatternFill(start_color="1E40AF", end_color="1E40AF", fill_type="solid")
+
+    ws.append(list(headers))
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(vertical="center")
+
+    col_widths = [len(str(h)) for h in headers]
+
+    for row in rows:
+        values = list(row)
+        ws.append(values)
+        if auto_width:
+            for idx, val in enumerate(values):
+                if idx >= len(col_widths):
+                    col_widths.append(len(str(val or "")))
+                else:
+                    col_widths[idx] = max(col_widths[idx], len(str(val or "")))
+
+    if freeze_header:
+        ws.freeze_panes = "A2"
+
+    if auto_width:
+        for idx, width in enumerate(col_widths, start=1):
+            ws.column_dimensions[get_column_letter(idx)].width = min(max(width + 3, 12), max_col_width)
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+
+def export_queryset_to_xlsx(
+    *,
+    queryset: Iterable[Any],
+    sheet_title: str,
+    columns: Sequence[tuple[str, Callable[[Any], Any]]],
+) -> BytesIO:
+    """Map ORM objects through (header, extractor) pairs into an .xlsx BytesIO."""
+    headers = [header for header, _ in columns]
+    rows = ([extractor(obj) for _, extractor in columns] for obj in queryset)
+    return build_xlsx_workbook(sheet_title=sheet_title, headers=headers, rows=rows)
 

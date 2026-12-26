@@ -71,12 +71,240 @@ def build_products_workbook(products) -> BytesIO:
         columns=PRODUCT_CATALOG_COLUMNS,
     )
 
+def get_filtered_products(*, q: str = "", category_id: str = ""):
+    q_clean = (q or "").strip()
+    category_clean = (category_id or "").strip()
+
+    qs = (
+        Product.objects.select_related("category")
+        .prefetch_related("properties", "images")
+        .order_by("product_id", "product_name")
+    )
+    if q_clean:
+        qs = qs.filter(Q(product_name__icontains=q_clean) | Q(product_id__icontains=q_clean))
+    if category_clean:
+        qs = qs.filter(category_id=category_clean)
+
+    return qs
 
 def build_inquiries_workbook(inquiries) -> BytesIO:
     return export_queryset_to_xlsx(
         queryset=inquiries,
         sheet_title="Service Inquiries",
         columns=SERVICE_INQUIRY_COLUMNS,
+    )
+
+INVENTORY_MOVEMENT_COLUMNS = [
+    ("Product Code", lambda r: r.get("product_code", "") if isinstance(r, dict) else getattr(r, "product_code", "")),
+    ("Product Category", lambda r: r.get("product_category", "") if isinstance(r, dict) else getattr(r, "product_category", "")),
+    ("Product Name", lambda r: r.get("product_name", "") if isinstance(r, dict) else getattr(r, "product_name", "")),
+    ("BBF", lambda r: r.get("bbf", 0) if isinstance(r, dict) else getattr(r, "bbf", 0)),
+    ("Purchase", lambda r: r.get("purchase", 0) if isinstance(r, dict) else getattr(r, "purchase", 0)),
+    ("Sales", lambda r: r.get("sales", 0) if isinstance(r, dict) else getattr(r, "sales", 0)),
+    ("In-Transfer", lambda r: r.get("in_transfer", 0) if isinstance(r, dict) else getattr(r, "in_transfer", 0)),
+    ("Out-Transfer", lambda r: r.get("out_transfer", 0) if isinstance(r, dict) else getattr(r, "out_transfer", 0)),
+    ("Return", lambda r: r.get("return", 0) if isinstance(r, dict) else getattr(r, "return", 0)),
+    ("Balance", lambda r: r.get("balance", 0) if isinstance(r, dict) else getattr(r, "balance", 0)),
+]
+
+
+def build_inventory_movement_workbook(rows) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=rows,
+        sheet_title="Inventory Movement",
+        columns=INVENTORY_MOVEMENT_COLUMNS,
+    )
+
+def _val(obj, key, default=""):
+    if isinstance(obj, dict):
+        val = obj.get(key, default)
+        return default if val is None else val
+    val = getattr(obj, key, default)
+    return default if val is None else val
+
+
+DAILY_INVENTORY_SUMMARY_COLUMNS = [
+    ("Date", lambda r: _val(r, "txn_date").strftime("%Y-%m-%d") if _val(r, "txn_date") else ""),
+    ("Product ID", lambda r: _val(r, "product__product_id", "")),
+    ("Product Name", lambda r: _val(r, "product__product_name", "")),
+    ("Purchase Qty", lambda r: _val(r, "purchase_qty", 0)),
+    ("Sales Qty", lambda r: _val(r, "sales_qty", 0)),
+    ("In-Transfer Qty", lambda r: _val(r, "in_transfer_qty", 0)),
+    ("Out-Transfer Qty", lambda r: _val(r, "out_transfer_qty", 0)),
+    ("Return Qty", lambda r: _val(r, "return_qty", 0)),
+]
+
+DAILY_SALES_SUMMARY_COLUMNS = [
+    ("Date", lambda r: _val(r, "txn_date").strftime("%Y-%m-%d") if _val(r, "txn_date") else ""),
+    ("Product ID", lambda r: _val(r, "product__product_id", "")),
+    ("Product Name", lambda r: _val(r, "product__product_name", "")),
+    ("Sales Qty", lambda r: _val(r, "sales_qty", 0)),
+    ("Sales Amount", lambda r: _val(r, "sales_amount", 0)),
+]
+
+
+def build_daily_inventory_summary_workbook(rows) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=rows,
+        sheet_title="Daily Inventory Summary",
+        columns=DAILY_INVENTORY_SUMMARY_COLUMNS,
+    )
+
+
+def build_daily_sales_summary_workbook(rows) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=rows,
+        sheet_title="Daily Sales Summary",
+        columns=DAILY_SALES_SUMMARY_COLUMNS,
+    )
+
+INVOICE_LIST_COLUMNS = [
+    ("Invoice #", lambda inv: inv.invoice_number),
+    ("Customer Name", lambda inv: inv.customer_name),
+    ("Customer Phone", lambda inv: inv.customer_phone or ""),
+    ("Store", lambda inv: str(inv.store) if inv.store else ""),
+    ("Date", lambda inv: inv.invoice_date.strftime("%d/%m/%Y %H:%M") if inv.invoice_date else ""),
+    ("Items", lambda inv: inv.lines.count()),
+    ("Cost Price", lambda inv: inv.total_cost),
+    ("Actual Selling Price", lambda inv: inv.subtotal),
+    ("Net Pay", lambda inv: inv.net_total),
+    ("Profit", lambda inv: inv.total_profit),
+]
+
+
+def build_invoices_workbook(invoices) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=invoices,
+        sheet_title="Customer Invoices",
+        columns=INVOICE_LIST_COLUMNS,
+    )
+    
+INVOICE_PRODUCT_PROFIT_COLUMNS = [
+    ("Product ID", lambda r: r.get("product_id_display", "")),
+    ("Product Category", lambda r: r.get("product_category", "")),
+    ("Product Name", lambda r: r.get("product_name", "")),
+    ("Qty Sold", lambda r: r.get("quantity_sold", Decimal("0.000"))),
+    ("Cost Price", lambda r: r.get("cost_price", Decimal("0.00"))),
+    ("Actual Selling Price", lambda r: r.get("selling_price", Decimal("0.00"))),
+    ("Discount", lambda r: r.get("discount", Decimal("0.00"))),
+    ("Net Pay", lambda r: r.get("net_pay", Decimal("0.00"))),
+    ("Profit", lambda r: r.get("profit", Decimal("0.00"))),
+]
+
+
+def get_invoice_product_profit_rows(
+    *,
+    store_id: str = "",
+    search_query: str = "",
+    start_dt=None,
+    end_dt=None,
+):
+    lines = (
+        InvoiceLine.objects.select_related(
+            "product",
+            "product__category",
+            "invoice",
+            "invoice__store",
+        )
+        .filter(invoice__status=Invoice.STATUS_ISSUED)
+    )
+
+    if store_id:
+        lines = lines.filter(invoice__store_id=store_id)
+    if start_dt:
+        lines = lines.filter(invoice__invoice_date__gte=start_dt)
+    if end_dt:
+        lines = lines.filter(invoice__invoice_date__lte=end_dt)
+    if start_dt and end_dt and start_dt > end_dt:
+        lines = lines.none()
+
+    if search_query:
+        lines = lines.filter(
+            Q(product__product_name__icontains=search_query)
+            | Q(product__product_code__icontains=search_query)
+            | Q(product__category__category_name__icontains=search_query)
+        )
+
+    grouped = defaultdict(
+        lambda: {
+            "product_id_display": "—",
+            "product_category": "—",
+            "product_name": "",
+            "quantity_sold": Decimal("0.000"),
+            "cost_price": Decimal("0.00"),
+            "selling_price": Decimal("0.00"),
+            "discount": Decimal("0.00"),
+            "net_pay": Decimal("0.00"),
+            "profit": Decimal("0.00"),
+        }
+    )
+
+    for line in lines:
+        product = line.product
+        qty = Decimal(str(line.quantity or Decimal("0.000")))
+        line_cost = Decimal(str(line.total_cost or Decimal("0.00")))
+        line_gross = Decimal(str(line.gross_amount or Decimal("0.00")))
+        line_discount = Decimal(str(line.discount or Decimal("0.00")))
+        line_net = Decimal(str(line.net_line_total or Decimal("0.00")))
+        line_profit = Decimal(str(line.line_profit or Decimal("0.00")))
+
+        bucket = grouped[line.product_id]
+        bucket["product_id_display"] = getattr(product, "product_code", None) or str(product.pk)
+        bucket["product_category"] = (
+            getattr(getattr(product, "category", None), "category_name", None)
+            or str(getattr(product, "category", None) or "—")
+        )
+        bucket["product_name"] = getattr(product, "product_name", None) or str(product)
+        bucket["quantity_sold"] += qty
+        bucket["cost_price"] += line_cost
+        bucket["selling_price"] += line_gross
+        bucket["discount"] += line_discount
+        bucket["net_pay"] += line_net
+        bucket["profit"] += line_profit
+
+    product_rows = sorted(
+        grouped.values(),
+        key=lambda r: r["profit"],
+        reverse=True,
+    )
+
+    totals = {
+        "quantity_sold": sum((r["quantity_sold"] for r in product_rows), Decimal("0.000")),
+        "cost_price": sum((r["cost_price"] for r in product_rows), Decimal("0.00")),
+        "selling_price": sum((r["selling_price"] for r in product_rows), Decimal("0.00")),
+        "discount": sum((r["discount"] for r in product_rows), Decimal("0.00")),
+        "net_pay": sum((r["net_pay"] for r in product_rows), Decimal("0.00")),
+        "profit": sum((r["profit"] for r in product_rows), Decimal("0.00")),
+    }
+    return product_rows, totals
+
+
+def build_invoice_product_profit_workbook(product_rows) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=product_rows,
+        sheet_title="Profit by Product",
+        columns=INVOICE_PRODUCT_PROFIT_COLUMNS,
+    )
+
+INVENTORY_TRANSACTION_COLUMNS = [
+    ("Txn ID", lambda t: t.transaction_id),
+    ("Store", lambda t: t.product_store.store if t.product_store else ""),
+    ("Product ID", lambda t: t.product.product_id if t.product else ""),
+    ("Product Name", lambda t: t.product.product_name if t.product else ""),
+    ("Type", lambda t: t.transaction_type),
+    ("Qty", lambda t: t.quantity),
+    ("Unit Price", lambda t: t.unit_price),
+    ("Reference", lambda t: t.reference or ""),
+    ("Date", lambda t: t.transaction_date.strftime("%Y-%m-%d %H:%M") if t.transaction_date else ""),
+    ("Created By", lambda t: t.created_by.get_username() if t.created_by else ""),
+]
+
+
+def build_transactions_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Inventory Transactions",
+        columns=INVENTORY_TRANSACTION_COLUMNS,
     )
 
 def get_filtered_store_balances(
@@ -276,6 +504,46 @@ def record_inventory_transaction(
         txn.save()
         return txn
 
+SELLING_PRICE_COLUMNS = [
+    ("Product ID", lambda r: r.product.product_id if r.product else ""),
+    ("Product Name", lambda r: r.product.product_name if r.product else ""),
+    ("Selling Price", lambda r: r.product_selling_price),
+    ("Valid From", lambda r: r.valid_from.strftime("%Y-%m-%d %H:%M") if r.valid_from else ""),
+    ("Valid To", lambda r: r.valid_to.strftime("%Y-%m-%d %H:%M") if r.valid_to else ""),
+    ("Status", lambda r: "CURRENT" if (r.is_current and r.is_active) else "CLOSED"),
+    ("Created By", lambda r: r.created_by.get_username() if r.created_by else ""),
+    ("Closed By", lambda r: r.closed_by.get_username() if r.closed_by else ""),
+]
+
+
+def get_filtered_selling_prices(*, q: str = "", status: str = ""):
+    qs = SellingPriceSCD2.objects.select_related(
+        "product", "created_by", "closed_by"
+    ).order_by("-valid_from", "-id")
+
+    q_clean = (q or "").strip()
+    status_clean = (status or "").strip().lower()
+
+    if q_clean:
+        qs = qs.filter(
+            Q(product__product_id__icontains=q_clean)
+            | Q(product__product_name__icontains=q_clean)
+        )
+
+    if status_clean == "current":
+        qs = qs.filter(is_current=True, is_active=True)
+    elif status_clean == "closed":
+        qs = qs.filter(Q(is_current=False) | Q(is_active=False))
+
+    return qs
+
+
+def build_selling_prices_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Selling Prices SCD2",
+        columns=SELLING_PRICE_COLUMNS,
+    )
 
 def set_selling_price_scd2(
     *,
@@ -302,6 +570,46 @@ def set_selling_price_scd2(
         record.save()
         return record
 
+COST_PRICE_COLUMNS = [
+    ("Product ID", lambda r: r.product.product_id if r.product else ""),
+    ("Product Name", lambda r: r.product.product_name if r.product else ""),
+    ("Cost Price", lambda r: r.product_cost_price),
+    ("Valid From", lambda r: r.valid_from.strftime("%Y-%m-%d %H:%M") if r.valid_from else ""),
+    ("Valid To", lambda r: r.valid_to.strftime("%Y-%m-%d %H:%M") if r.valid_to else ""),
+    ("Status", lambda r: "CURRENT" if (r.is_current and r.is_active) else "CLOSED"),
+    ("Created By", lambda r: r.created_by.get_username() if r.created_by else ""),
+    ("Closed By", lambda r: r.closed_by.get_username() if r.closed_by else ""),
+]
+
+
+def get_filtered_cost_prices(*, q: str = "", status: str = ""):
+    qs = CostPriceSCD2.objects.select_related(
+        "product", "created_by", "closed_by"
+    ).order_by("-valid_from", "-id")
+
+    q_clean = (q or "").strip()
+    status_clean = (status or "").strip().lower()
+
+    if q_clean:
+        qs = qs.filter(
+            Q(product__product_id__icontains=q_clean)
+            | Q(product__product_name__icontains=q_clean)
+        )
+
+    if status_clean == "current":
+        qs = qs.filter(is_current=True, is_active=True)
+    elif status_clean == "closed":
+        qs = qs.filter(Q(is_current=False) | Q(is_active=False))
+
+    return qs
+
+
+def build_cost_prices_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Cost Prices SCD2",
+        columns=COST_PRICE_COLUMNS,
+    )
 
 def set_cost_price_scd2(
     *,
@@ -1186,3 +1494,68 @@ def update_product_display_flags(
     product.full_clean()
     product.save(update_fields=["is_publish", "is_featured", "featured_order"])
     return product
+
+def _user_display(user) -> str:
+    if not user:
+        return "-"
+    full_name = (user.get_full_name() or "").strip()
+    return full_name or user.get_username() or str(user)
+
+
+STORE_COLUMNS = [
+    ("Store Name", lambda s: s.store),
+    ("Status", lambda s: "Active" if s.is_active else "Inactive"),
+    ("Created By", lambda s: _user_display(s.created_by)),
+    ("Created Date", lambda s: s.created_date.strftime("%d/%m/%y %H:%M") if s.created_date else ""),
+]
+
+CATEGORY_COLUMNS = [
+    ("Category Name", lambda c: c.category),
+    ("Status", lambda c: "Active" if c.is_active else "Inactive"),
+    ("Created By", lambda c: _user_display(c.created_by)),
+    ("Created Date", lambda c: c.created_date.strftime("%d/%m/%y %H:%M") if c.created_date else ""),
+]
+
+
+def get_filtered_stores(*, q: str = "", status: str = ""):
+    qs = Store.objects.select_related("created_by").order_by("store", "pk")
+    q_clean = (q or "").strip()
+    status_clean = (status or "").strip().lower()
+
+    if q_clean:
+        qs = qs.filter(Q(store__icontains=q_clean))
+    if status_clean == "active":
+        qs = qs.filter(is_active=True)
+    elif status_clean == "inactive":
+        qs = qs.filter(is_active=False)
+    return qs
+
+
+def get_filtered_categories(*, q: str = "", status: str = ""):
+    qs = ProductCategory.objects.select_related("created_by").order_by("category", "pk")
+    q_clean = (q or "").strip()
+    status_clean = (status or "").strip().lower()
+
+    if q_clean:
+        qs = qs.filter(Q(category__icontains=q_clean))
+    if status_clean == "active":
+        qs = qs.filter(is_active=True)
+    elif status_clean == "inactive":
+        qs = qs.filter(is_active=False)
+    return qs
+
+
+def build_stores_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Stores",
+        columns=STORE_COLUMNS,
+    )
+
+
+def build_categories_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Product Categories",
+        columns=CATEGORY_COLUMNS,
+    )

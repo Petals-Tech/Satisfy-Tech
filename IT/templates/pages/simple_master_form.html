@@ -2,8 +2,110 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">{{ title }}</h1>
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">{{ title }}</h1>
+    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+      {% if mode == "store" %}
+        Manage store locations and active status
+      {% else %}
+        Manage product categories and active status
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <a
+      id="masterExportExcelBtn"
+      href="{{ export_url }}"
+      class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition"
+    >
+      <i class="fas fa-file-excel"></i>
+      Export Excel
+    </a>
+
+    <button
+      type="button"
+      id="openMasterModalBtn"
+      class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
+    >
+      {{ add_button_label }}
+    </button>
+  </div>
+</div>
+
 <div id="master-wrapper">
   {% include "partials/simple_master_partial.html" %}
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const baseExportUrl = "{{ export_url }}";
+
+    function getModal() {
+      return document.getElementById("masterModal");
+    }
+
+    function openModal() {
+      const modal = getModal();
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      const modal = getModal();
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function syncExportLink() {
+      const btn = document.getElementById("masterExportExcelBtn");
+      const form = document.getElementById("masterFilterForm");
+      if (!btn || !form) return;
+      const params = new URLSearchParams();
+      new FormData(form).forEach((v, k) => {
+        const trimmed = (v || "").toString().trim();
+        if (trimmed) params.set(k, trimmed);
+      });
+      const qs = params.toString();
+      btn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("#openMasterModalBtn")) {
+        openModal();
+      } else if (e.target.closest("[data-close-master-modal]") || e.target.id === "masterModal") {
+        closeModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeModal();
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      syncExportLink();
+      const modal = getModal();
+      if (modal && modal.dataset.openOnLoad === "true") {
+        openModal();
+      }
+    });
+
+    document.body.addEventListener("htmx:afterSwap", function (evt) {
+      if (evt.target && evt.target.id === "master-wrapper") {
+        syncExportLink();
+        const modal = getModal();
+        if (modal && modal.dataset.openOnLoad === "true") {
+          openModal();
+        } else {
+          closeModal();
+        }
+      }
+    });
+  })();
+</script>
 {% endblock %}

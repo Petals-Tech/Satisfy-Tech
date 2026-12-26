@@ -62,10 +62,11 @@
         hx-post="{% url 'inventory:product_toggle_flags' p.pk %}"
         hx-target="#product-table"
         hx-swap="innerHTML"
-        hx-include="[name='q'], [name='category']"
+        hx-include="#product-filters [name='q'], #product-filters [name='category']"
         class="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs"
       >
         {% csrf_token %}
+        <input type="hidden" name="page" value="{{ page_obj.number|default:1 }}" />
         <label class="inline-flex items-center gap-1.5 cursor-pointer">
           <input type="checkbox" name="is_publish" {% if p.is_publish %}checked{% endif %} class="rounded border-slate-300" />
           <span>Publish</span>
@@ -158,10 +159,11 @@
               hx-post="{% url 'inventory:product_toggle_flags' p.pk %}"
               hx-target="#product-table"
               hx-swap="innerHTML"
-              hx-include="[name='q'], [name='category']"
+              hx-include="#product-filters [name='q'], #product-filters [name='category']"
               class="flex items-center gap-2 text-xs"
             >
               {% csrf_token %}
+              <input type="hidden" name="page" value="{{ page_obj.number|default:1 }}" />
               <label class="inline-flex items-center gap-1 cursor-pointer">
                 <input type="checkbox" name="is_publish" {% if p.is_publish %}checked{% endif %} class="rounded border-slate-300" />
                 <span>Pub</span>
@@ -195,3 +197,52 @@
     </tbody>
   </table>
 </div>
+
+<!-- Pagination Footer -->
+{% if page_obj and page_obj.paginator.count > 0 %}
+  <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 text-xs text-slate-600 dark:text-slate-300 shadow-sm">
+    <div>
+      Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+      of <span class="font-semibold">{{ page_obj.paginator.count }}</span> products
+      (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div class="flex items-center gap-1.5">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+             hx-get="{% url 'inventory:product_list' %}?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+             hx-target="#product-table"
+             hx-swap="innerHTML"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+            Prev
+          </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+          {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+            <a href="?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:product_list' %}?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+               hx-target="#product-table"
+               hx-swap="innerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+              {{ num }}
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+             hx-get="{% url 'inventory:product_list' %}?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category|urlencode }}{% endif %}"
+             hx-target="#product-table"
+             hx-swap="innerHTML"
+             class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+            Next
+          </a>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endif %}

@@ -4,8 +4,8 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
   <div>
-    <h1 class="text-2xl font-bold">Daily Sales Summary</h1>
-    <p class="text-xs text-slate-500 mt-1">
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Daily Sales Summary</h1>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
       Grouped by Date then Product across all stores (filterable by Store, Product Name, and Date Range)
     </p>
   </div>
@@ -14,10 +14,12 @@
     <select
       name="store"
       hx-get="{% url 'inventory:daily_sales_summary' %}"
+      hx-vals='{"page": "1"}'
       hx-trigger="change"
       hx-target="#daily-sales-summary-table"
+      hx-swap="outerHTML"
       hx-include="#sales-summary-filters"
-      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
     >
       <option value="">All Stores</option>
       {% for st in stores %}
@@ -33,10 +35,12 @@
       value="{{ q }}"
       placeholder="Search product name or ID..."
       hx-get="{% url 'inventory:daily_sales_summary' %}"
+      hx-vals='{"page": "1"}'
       hx-trigger="keyup changed delay:300ms, search"
       hx-target="#daily-sales-summary-table"
+      hx-swap="outerHTML"
       hx-include="#sales-summary-filters"
-      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
     />
 
     <input
@@ -45,10 +49,12 @@
       value="{{ start_date }}"
       aria-label="Start Date"
       hx-get="{% url 'inventory:daily_sales_summary' %}"
+      hx-vals='{"page": "1"}'
       hx-trigger="change"
       hx-target="#daily-sales-summary-table"
+      hx-swap="outerHTML"
       hx-include="#sales-summary-filters"
-      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
     />
 
     <input
@@ -57,22 +63,55 @@
       value="{{ end_date }}"
       aria-label="End Date"
       hx-get="{% url 'inventory:daily_sales_summary' %}"
+      hx-vals='{"page": "1"}'
       hx-trigger="change"
       hx-target="#daily-sales-summary-table"
+      hx-swap="outerHTML"
       hx-include="#sales-summary-filters"
-      class="rounded border border-gray-300 bg-white px-3 py-2 text-sm"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-800 dark:text-slate-100"
     />
 
     <a
+      id="salesSummaryExportBtn"
+      href="{% url 'inventory:daily_sales_summary_export_excel' %}{% if selected_store or q or start_date or end_date %}?{% if selected_store %}store={{ selected_store|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if start_date %}start_date={{ start_date|urlencode }}&{% endif %}{% if end_date %}end_date={{ end_date|urlencode }}{% endif %}{% endif %}"
+      class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition"
+    >
+      <i class="fas fa-file-excel"></i>
+      Export Excel
+    </a>
+
+    <a
       href="{% url 'inventory:daily_sales_summary' %}"
-      class="rounded border border-gray-300 bg-white px-3 py-2 text-xs font-medium hover:bg-gray-50 transition"
+      class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
     >
       Reset
     </a>
   </div>
 </div>
 
-<div id="daily-sales-summary-table" class="bg-white rounded-lg shadow overflow-x-auto">
-  {% include "partials/daily_sales_summary_table.html" %}
-</div>
+{% include "partials/daily_sales_summary_table.html" %}
+
+<script>
+  (function () {
+    const baseExportUrl = "{% url 'inventory:daily_sales_summary_export_excel' %}";
+    const filterContainer = document.getElementById("sales-summary-filters");
+    const exportBtn = document.getElementById("salesSummaryExportBtn");
+
+    function syncExportLink() {
+      if (!filterContainer || !exportBtn) return;
+      const params = new URLSearchParams();
+      filterContainer.querySelectorAll("input, select").forEach((el) => {
+        if (!el.name) return;
+        const v = (el.value || "").toString().trim();
+        if (v) params.set(el.name, v);
+      });
+      const qs = params.toString();
+      exportBtn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    filterContainer?.addEventListener("input", syncExportLink);
+    filterContainer?.addEventListener("change", syncExportLink);
+    document.addEventListener("DOMContentLoaded", syncExportLink);
+  })();
+</script>
 {% endblock %}

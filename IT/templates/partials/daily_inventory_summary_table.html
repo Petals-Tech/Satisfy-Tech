@@ -1,58 +1,155 @@
 {% regroup rows by txn_date as date_groups %}
 
-<table class="min-w-full text-left text-sm">
-  <thead class="border-b bg-gray-50 text-xs uppercase text-gray-600">
-    <tr>
-      <th class="py-3 px-4">Date</th>
-      <th class="py-3 px-4">Product</th>
-      <th class="py-3 px-4 text-right">Purchase Qty</th>
-      <th class="py-3 px-4 text-right">Sales Qty</th>
-      <th class="py-3 px-4 text-right">In-Transfer Qty</th>
-      <th class="py-3 px-4 text-right">Out-Transfer Qty</th>
-      <th class="py-3 px-4 text-right">Return Qty</th>
-    </tr>
-  </thead>
-  <tbody class="divide-y">
+<div id="daily-inventory-summary-table" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <!-- Mobile Card View (< md) -->
+  <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
     {% for grp in date_groups %}
-      <tr class="bg-slate-100/80">
-        <td colspan="7" class="py-2 px-4 text-xs font-bold uppercase tracking-wide">
-          {{ grp.grouper|date:"d/m/Y" }} ({{ grp.list|length }} product{{ grp.list|length|pluralize }})
-        </td>
-      </tr>
+      <div class="bg-slate-100/90 dark:bg-slate-800/80 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+        {{ grp.grouper|date:"d/m/Y" }} ({{ grp.list|length }} product{{ grp.list|length|pluralize }})
+      </div>
       {% for r in grp.list %}
-        <tr class="hover:bg-slate-50/50">
-          <td class="py-2.5 px-4 text-xs font-medium whitespace-nowrap">
-            {{ r.txn_date|date:"d/m/Y" }}
-          </td>
-          <td class="py-2.5 px-4">
-            <span class="font-mono text-xs text-slate-500 mr-1.5">{{ r.product__product_id }}</span>
-            <span class="font-medium">{{ r.product__product_name }}</span>
-          </td>
-          <td class="py-2.5 px-4 text-right font-semibold">{{ r.purchase_qty }}</td>
-          <td class="py-2.5 px-4 text-right font-semibold">{{ r.sales_qty }}</td>
-          <td class="py-2.5 px-4 text-right font-semibold">{{ r.in_transfer_qty }}</td>
-          <td class="py-2.5 px-4 text-right font-semibold">{{ r.out_transfer_qty }}</td>
-          <td class="py-2.5 px-4 text-right font-semibold">{{ r.return_qty }}</td>
-        </tr>
+        <div class="p-4 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="font-mono text-xs text-slate-500 dark:text-slate-400">{{ r.product__product_id }}</span>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ r.product__product_name }}</h3>
+            </div>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              {{ r.txn_date|date:"d/m/Y" }}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5">
+            <div>
+              <span class="block text-[10px] text-slate-400">Purchase</span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">{{ r.purchase_qty }}</span>
+            </div>
+            <div>
+              <span class="block text-[10px] text-slate-400">Sales</span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">{{ r.sales_qty }}</span>
+            </div>
+            <div>
+              <span class="block text-[10px] text-slate-400">Return</span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">{{ r.return_qty }}</span>
+            </div>
+            <div>
+              <span class="block text-[10px] text-slate-400">In-Transfer</span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">{{ r.in_transfer_qty }}</span>
+            </div>
+            <div>
+              <span class="block text-[10px] text-slate-400">Out-Transfer</span>
+              <span class="font-semibold text-slate-800 dark:text-slate-100">{{ r.out_transfer_qty }}</span>
+            </div>
+          </div>
+        </div>
       {% endfor %}
     {% empty %}
-      <tr>
-        <td colspan="7" class="py-8 text-center text-gray-500">
-          No inventory transactions found for the selected filters.
-        </td>
-      </tr>
+      <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+        No inventory transactions found for the selected filters.
+      </div>
     {% endfor %}
-  </tbody>
-  {% if rows %}
-    <tfoot class="border-t-2 bg-gray-50 text-xs font-bold">
-      <tr>
-        <td colspan="2" class="py-3 px-4 uppercase">Total</td>
-        <td class="py-3 px-4 text-right">{{ totals.purchase_qty }}</td>
-        <td class="py-3 px-4 text-right">{{ totals.sales_qty }}</td>
-        <td class="py-3 px-4 text-right">{{ totals.in_transfer_qty }}</td>
-        <td class="py-3 px-4 text-right">{{ totals.out_transfer_qty }}</td>
-        <td class="py-3 px-4 text-right">{{ totals.return_qty }}</td>
-      </tr>
-    </tfoot>
+  </div>
+
+  <!-- Desktop Table View (>= md) -->
+  <div class="hidden md:block overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs uppercase text-slate-600 dark:text-slate-300">
+        <tr>
+          <th class="py-3 px-4">Date</th>
+          <th class="py-3 px-4">Product</th>
+          <th class="py-3 px-4 text-right">Purchase Qty</th>
+          <th class="py-3 px-4 text-right">Sales Qty</th>
+          <th class="py-3 px-4 text-right">In-Transfer Qty</th>
+          <th class="py-3 px-4 text-right">Out-Transfer Qty</th>
+          <th class="py-3 px-4 text-right">Return Qty</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for grp in date_groups %}
+          <tr class="bg-slate-100/80 dark:bg-slate-800/60">
+            <td colspan="7" class="py-2 px-4 text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+              {{ grp.grouper|date:"d/m/Y" }} ({{ grp.list|length }} product{{ grp.list|length|pluralize }})
+            </td>
+          </tr>
+          {% for r in grp.list %}
+            <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+              <td class="py-2.5 px-4 text-xs font-medium whitespace-nowrap">{{ r.txn_date|date:"d/m/Y" }}</td>
+              <td class="py-2.5 px-4">
+                <span class="font-mono text-xs text-slate-500 mr-1.5">{{ r.product__product_id }}</span>
+                <span class="font-medium text-slate-900 dark:text-white">{{ r.product__product_name }}</span>
+              </td>
+              <td class="py-2.5 px-4 text-right font-semibold">{{ r.purchase_qty }}</td>
+              <td class="py-2.5 px-4 text-right font-semibold">{{ r.sales_qty }}</td>
+              <td class="py-2.5 px-4 text-right font-semibold">{{ r.in_transfer_qty }}</td>
+              <td class="py-2.5 px-4 text-right font-semibold">{{ r.out_transfer_qty }}</td>
+              <td class="py-2.5 px-4 text-right font-semibold">{{ r.return_qty }}</td>
+            </tr>
+          {% endfor %}
+        {% empty %}
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-500 dark:text-slate-400">
+              No inventory transactions found for the selected filters.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      {% if rows %}
+        <tfoot class="border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-xs font-bold">
+          <tr>
+            <td colspan="2" class="py-3 px-4 uppercase">Total</td>
+            <td class="py-3 px-4 text-right">{{ totals.purchase_qty }}</td>
+            <td class="py-3 px-4 text-right">{{ totals.sales_qty }}</td>
+            <td class="py-3 px-4 text-right">{{ totals.in_transfer_qty }}</td>
+            <td class="py-3 px-4 text-right">{{ totals.out_transfer_qty }}</td>
+            <td class="py-3 px-4 text-right">{{ totals.return_qty }}</td>
+          </tr>
+        </tfoot>
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Pagination Footer -->
+  {% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+      <div>
+        Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+        of <span class="font-semibold">{{ page_obj.paginator.count }}</span> records
+        (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+      </div>
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="flex items-center gap-1.5">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:daily_inventory_summary' %}?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-target="#daily-inventory-summary-table"
+               hx-swap="outerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+              Prev
+            </a>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+              <a href="?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+                 hx-get="{% url 'inventory:daily_inventory_summary' %}?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+                 hx-target="#daily-inventory-summary-table"
+                 hx-swap="outerHTML"
+                 class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+                {{ num }}
+              </a>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:daily_inventory_summary' %}?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-target="#daily-inventory-summary-table"
+               hx-swap="outerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+              Next
+            </a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
   {% endif %}
-</table>
+</div>

@@ -4,18 +4,20 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
   <h1 class="text-2xl font-bold">Products</h1>
-  <div class="flex flex-wrap gap-2">
+  <div id="product-filters" class="flex flex-wrap gap-2">
     <input type="search"
            name="q"
            value="{{ q }}"
            placeholder="Search ID or name..."
            hx-get="{% url 'inventory:product_list' %}"
-           hx-trigger="keyup changed delay:300ms"
+           hx-vals='{"page": "1"}'
+           hx-trigger="keyup changed delay:300ms, search"
            hx-target="#product-table"
            hx-include="[name='category']"
            class="rounded border border-gray-300 px-3 py-2 text-sm bg-white text-slate-900" />
     <select name="category"
             hx-get="{% url 'inventory:product_list' %}"
+            hx-vals='{"page": "1"}'
             hx-trigger="change"
             hx-target="#product-table"
             hx-include="[name='q']"
@@ -27,6 +29,12 @@
         </option>
       {% endfor %}
     </select>
+    <a id="productExportExcelBtn"
+       href="{% url 'inventory:products_export_excel' %}{% if q or selected_category %}?{% if q %}q={{ q|urlencode }}&{% endif %}{% if selected_category %}category={{ selected_category|urlencode }}{% endif %}{% endif %}"
+       class="inline-flex items-center gap-1.5 rounded bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-sm font-medium text-white transition">
+      <i class="fas fa-file-excel"></i>
+      Export Excel
+    </a>
     <a href="{% url 'inventory:product_create' %}"
        class="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
       + New Product
@@ -155,6 +163,28 @@
     }
     syncProductImageUI(0);
   };
+
+  (function () {
+    const baseExportUrl = "{% url 'inventory:products_export_excel' %}";
+    const filterContainer = document.getElementById("product-filters");
+    const exportBtn = document.getElementById("productExportExcelBtn");
+
+    function syncProductExportLink() {
+      if (!filterContainer || !exportBtn) return;
+      const params = new URLSearchParams();
+      filterContainer.querySelectorAll("input, select").forEach((el) => {
+        if (!el.name) return;
+        const val = (el.value || "").toString().trim();
+        if (val) params.set(el.name, val);
+      });
+      const qs = params.toString();
+      exportBtn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    filterContainer?.addEventListener("input", syncProductExportLink);
+    filterContainer?.addEventListener("change", syncProductExportLink);
+    document.addEventListener("DOMContentLoaded", syncProductExportLink);
+  })();
 
   document.addEventListener("keydown", function (event) {
     const modal = document.getElementById("productImageLightboxModal");

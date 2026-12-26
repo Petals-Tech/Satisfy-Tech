@@ -1,5 +1,58 @@
 <div id="inventoryMovementTableWrapper" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-  <div class="overflow-x-auto">
+  <!-- Mobile Card View (< md) -->
+  <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+    {% for row in rows %}
+      <div class="p-4 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">{{ row.product_code }}</span>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ row.product_name }}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ row.product_category }}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="block text-[10px] uppercase tracking-wider text-slate-400">Balance</span>
+            <span class="text-base font-extrabold {% if row.balance_raw < 0 %}text-rose-600 dark:text-rose-400{% else %}text-slate-900 dark:text-white{% endif %}">
+              {{ row.balance }}
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5">
+          <div>
+            <span class="block text-[10px] text-slate-400">BBF</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ row.bbf }}</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400">Purchase</span>
+            <span class="font-semibold text-emerald-700 dark:text-emerald-400">{{ row.purchase }}</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400">Sales</span>
+            <span class="font-semibold text-amber-700 dark:text-amber-400">{{ row.sales }}</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400">In-Transfer</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ row.in_transfer }}</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400">Out-Transfer</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ row.out_transfer }}</span>
+          </div>
+          <div>
+            <span class="block text-[10px] text-slate-400">Return</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ row.return }}</span>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+        No inventory movement records found for the selected filters.
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Desktop Table View (>= md) -->
+  <div class="hidden md:block overflow-x-auto">
     <table class="w-full text-left border-collapse text-xs sm:text-sm">
       <thead>
         <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -73,4 +126,53 @@
       {% endif %}
     </table>
   </div>
+
+  <!-- Pagination Footer -->
+  {% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+      <div>
+        Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+        of <span class="font-semibold">{{ page_obj.paginator.count }}</span> records
+        (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="flex items-center gap-1.5">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:inventory_movement' %}?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-target="#inventoryMovementTableWrapper"
+               hx-swap="outerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+              Prev
+            </a>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+              <a href="?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+                 hx-get="{% url 'inventory:inventory_movement' %}?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+                 hx-target="#inventoryMovementTableWrapper"
+                 hx-swap="outerHTML"
+                 class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+                {{ num }}
+              </a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:inventory_movement' %}?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}{% if start_date %}&start_date={{ start_date|urlencode }}{% endif %}{% if end_date %}&end_date={{ end_date|urlencode }}{% endif %}"
+               hx-target="#inventoryMovementTableWrapper"
+               hx-swap="outerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+              Next
+            </a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>

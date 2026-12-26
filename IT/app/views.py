@@ -106,13 +106,36 @@ def _get_filtered_products(request):
 
 
 @login_required(login_url="login")
+def products_export_excel(request):
+    q = (request.GET.get("q") or "").strip()
+    category_id = (request.GET.get("category") or "").strip()
+
+    products = get_filtered_products(q=q, category_id=category_id)
+    buf = build_products_workbook(products)
+    return _xlsx_response(buf, "products_catalog")
+
+
+@login_required(login_url="login")
 def product_list(request):
-    products, q, selected_category = _get_filtered_products(request)
+    q = (request.GET.get("q") or request.POST.get("q") or "").strip()
+    selected_category = (
+        request.GET.get("category") or request.POST.get("category") or ""
+    ).strip()
+
+    products_qs = get_filtered_products(q=q, category_id=selected_category)
+    paginator, page_obj = paginate_queryset(
+        products_qs,
+        request.GET.get("page"),
+        per_page=10,
+    )
+
     categories = ProductCategory.objects.order_by("category")
     featured_count = Product.objects.filter(is_featured=True).count()
 
     context = {
-        "products": products,
+        "products": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
         "categories": categories,
         "q": q,
         "selected_category": selected_category,
@@ -145,20 +168,33 @@ def product_toggle_flags(request, pk: int):
     except ValidationError as exc:
         error_message = exc.messages[0] if exc.messages else str(exc)
 
-    products, q, selected_category = _get_filtered_products(request)
+    q = (request.GET.get("q") or request.POST.get("q") or "").strip()
+    selected_category = (
+        request.GET.get("category") or request.POST.get("category") or ""
+    ).strip()
+
+    products_qs = get_filtered_products(q=q, category_id=selected_category)
+    paginator, page_obj = paginate_queryset(
+        products_qs,
+        request.GET.get("page") or request.POST.get("page"),
+        per_page=10,
+    )
     featured_count = Product.objects.filter(is_featured=True).count()
 
     return render(
         request,
         "partials/product_table_partial.html",
         {
-            "products": products,
+            "products": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
             "q": q,
             "selected_category": selected_category,
             "featured_count": featured_count,
             "flag_error": error_message,
         },
     )
+
 
 @login_required(login_url="login")
 def product_detail(request, pk):
@@ -186,10 +222,11 @@ def product_detail(request, pk):
         return render(request, "partials/product_detail_drawer.html", context)
     return render(request, "pages/product_detail.html", context)
 
-@login_required(login_url='login')
+@login_required(login_url="login")
 def selling_price_manage(request):
     success_message = None
     error_message = None
+    open_modal = False
 
     if request.method == "POST":
         form = SellingPriceSCD2Form(request.POST, user=request.user)
@@ -208,27 +245,49 @@ def selling_price_manage(request):
                 form = SellingPriceSCD2Form(user=request.user)
             except (ValidationError, PermissionDenied) as exc:
                 error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+                open_modal = True
         else:
             error_message = "Please fix the pricing form errors."
+            open_modal = True
     else:
         form = SellingPriceSCD2Form(user=request.user)
 
-    prices_qs = SellingPriceSCD2.objects.select_related("product", "created_by", "closed_by")
+    q = (request.GET.get("q") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+
+    prices_qs = get_filtered_selling_prices(q=q, status=status)
+    paginator, page_obj = paginate_queryset(prices_qs, request.GET.get("page"), per_page=10)
 
     context = {
         "form": form,
-        "price_history": prices_qs[:50],
+        "price_history": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "q": q,
+        "selected_status": status,
         "success_message": success_message,
         "error_message": error_message,
+        "open_modal": open_modal,
     }
     if request.headers.get("HX-Request"):
         return render(request, "partials/selling_price_partial.html", context)
     return render(request, "pages/selling_price.html", context)
 
-@login_required(login_url='login')
+
+@login_required(login_url="login")
+def selling_price_export_excel(request):
+    prices_qs = get_filtered_selling_prices(
+        q=request.GET.get("q", ""),
+        status=request.GET.get("status", ""),
+    )
+    buf = build_selling_prices_workbook(prices_qs)
+    return _xlsx_response(buf, "selling_prices_scd2")
+
+@login_required(login_url="login")
 def cost_price_manage(request):
     success_message = None
     error_message = None
+    open_modal = False
 
     if request.method == "POST":
         form = CostPriceSCD2Form(request.POST, user=request.user)
@@ -247,22 +306,43 @@ def cost_price_manage(request):
                 form = CostPriceSCD2Form(user=request.user)
             except (ValidationError, PermissionDenied) as exc:
                 error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+                open_modal = True
         else:
             error_message = "Please fix the cost pricing form errors."
+            open_modal = True
     else:
         form = CostPriceSCD2Form(user=request.user)
 
-    costs_qs = CostPriceSCD2.objects.select_related("product", "created_by", "closed_by")
+    q = (request.GET.get("q") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+
+    costs_qs = get_filtered_cost_prices(q=q, status=status)
+    paginator, page_obj = paginate_queryset(costs_qs, request.GET.get("page"), per_page=10)
 
     context = {
         "form": form,
-        "cost_history": costs_qs[:50],
+        "cost_history": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "q": q,
+        "selected_status": status,
         "success_message": success_message,
         "error_message": error_message,
+        "open_modal": open_modal,
     }
     if request.headers.get("HX-Request"):
         return render(request, "partials/cost_price_partial.html", context)
     return render(request, "pages/cost_price.html", context)
+
+
+@login_required(login_url="login")
+def cost_price_export_excel(request):
+    costs_qs = get_filtered_cost_prices(
+        q=request.GET.get("q", ""),
+        status=request.GET.get("status", ""),
+    )
+    buf = build_cost_prices_workbook(costs_qs)
+    return _xlsx_response(buf, "cost_prices_scd2")
 
 @login_required(login_url="login")
 def transaction_price_lookup(request):
@@ -292,11 +372,13 @@ def transaction_price_lookup(request):
     )
 
 
-@login_required(login_url='login')
+@login_required(login_url="login")
 def transaction_create(request):
     success_message = None
     error_message = None
-    active_store = request.user.store
+    open_modal = False
+    active_store = getattr(request.user, "store", None)
+    can_switch = can_switch_stores(request.user)
 
     if request.method == "POST":
         form = InventoryTransactionForm(request.POST, request.FILES, user=request.user)
@@ -320,29 +402,105 @@ def transaction_create(request):
                 form = InventoryTransactionForm(user=request.user)
             except (ValidationError, PermissionDenied) as exc:
                 error_message = "; ".join(exc.messages) if hasattr(exc, "messages") else str(exc)
+                open_modal = True
         else:
             error_message = "Please check the transaction details."
+            open_modal = True
     else:
         form = InventoryTransactionForm(user=request.user)
 
-    recent_txns_qs = InventoryTransaction.objects.select_related(
-        "product", "product_store", "created_by"
+    store_param = (request.GET.get("store") or "").strip()
+    q = (request.GET.get("q") or "").strip()
+    txn_type = (request.GET.get("type") or "").strip()
+
+    txns_qs = get_filtered_transactions(
+        user=request.user,
+        active_store=active_store,
+        can_switch=can_switch,
+        store_param=store_param,
+        q=q,
+        txn_type=txn_type,
     )
-    if active_store and not can_switch_stores(request.user):
-        recent_txns_qs = recent_txns_qs.filter(product_store=active_store)
+    paginator, page_obj = paginate_queryset(txns_qs, request.GET.get("page"), per_page=10)
+
+    stores = Store.objects.filter(is_active=True).order_by("store")
+    if not can_switch and active_store:
+        stores = stores.filter(pk=active_store.pk)
 
     context = {
         "form": form,
         "active_store": active_store,
-        "recent_transactions": recent_txns_qs[:25],
+        "can_switch_stores": can_switch,
+        "stores": stores,
+        "selected_store": store_param,
+        "q": q,
+        "selected_type": txn_type,
+        "recent_transactions": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
         "success_message": success_message,
         "error_message": error_message,
+        "open_modal": open_modal,
     }
 
     if request.headers.get("HX-Request"):
-        return render(request, "partials/transaction_form_partial.html", context)
+        response = render(request, "partials/transaction_workspace_partial.html", context)
+        if success_message:
+            response["HX-Trigger"] = "transactionRecorded"
+        return response
     return render(request, "pages/transaction_form.html", context)
 
+
+@login_required(login_url="login")
+def transaction_export_excel(request):
+    active_store = getattr(request.user, "store", None)
+    can_switch = can_switch_stores(request.user)
+
+    txns_qs = get_filtered_transactions(
+        user=request.user,
+        active_store=active_store,
+        can_switch=can_switch,
+        store_param=request.GET.get("store", ""),
+        q=request.GET.get("q", ""),
+        txn_type=request.GET.get("type", ""),
+    )
+    buf = build_transactions_workbook(txns_qs)
+    return _xlsx_response(buf, "inventory_transactions")
+
+def get_filtered_transactions(
+    *,
+    user,
+    active_store=None,
+    can_switch: bool = False,
+    store_param: str = "",
+    q: str = "",
+    txn_type: str = "",
+):
+    qs = InventoryTransaction.objects.select_related(
+        "product", "product_store", "created_by"
+    ).order_by("-transaction_date", "-pk")
+
+    store_clean = (store_param or "").strip()
+    q_clean = (q or "").strip()
+    type_clean = (txn_type or "").strip()
+
+    if active_store and not can_switch:
+        qs = qs.filter(product_store=active_store)
+    elif store_clean:
+        qs = qs.filter(product_store_id=store_clean)
+
+    if type_clean:
+        qs = qs.filter(transaction_type__iexact=type_clean)
+
+    if q_clean:
+        qs = qs.filter(
+            Q(transaction_id__icontains=q_clean)
+            | Q(product__product_id__icontains=q_clean)
+            | Q(product__product_name__icontains=q_clean)
+            | Q(reference__icontains=q_clean)
+        )
+
+    return qs
 
 def _xlsx_response(buf: BytesIO, prefix: str) -> HttpResponse:
     stamp = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M")
@@ -462,11 +620,75 @@ def inquiries_export_excel(request):
     buf = build_inquiries_workbook(inquiries)
     return _xlsx_response(buf, "service_inquiries")
 
+def _build_master_context(
+    *,
+    request,
+    mode: str,
+    form,
+    success_message=None,
+    error_message=None,
+    open_modal: bool = False,
+):
+    q = (request.GET.get("q") or request.POST.get("q") or "").strip()
+    status = (request.GET.get("status") or request.POST.get("status") or "").strip()
+
+    if mode == "store":
+        qs = get_filtered_stores(q=q, status=status)
+        paginator, page_obj = paginate_queryset(qs, request.GET.get("page"), per_page=10)
+        return {
+            "form": form,
+            "title": "Stores",
+            "modal_title": "Add Store",
+            "submit_label": "Save Store",
+            "add_button_label": "+ Add Store",
+            "list_heading": "Existing Stores",
+            "empty_message": "No stores yet.",
+            "name_header": "Store Name",
+            "message": success_message,
+            "success_message": success_message,
+            "error_message": error_message,
+            "open_modal": open_modal,
+            "mode": "store",
+            "stores": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "q": q,
+            "selected_status": status,
+            "list_url": reverse("inventory:store_create"),
+            "export_url": reverse("inventory:store_export_excel"),
+        }
+
+    qs = get_filtered_categories(q=q, status=status)
+    paginator, page_obj = paginate_queryset(qs, request.GET.get("page"), per_page=10)
+    return {
+        "form": form,
+        "title": "Product Categories",
+        "modal_title": "Add Product Category",
+        "submit_label": "Save Category",
+        "add_button_label": "+ Add Category",
+        "list_heading": "Existing Categories",
+        "empty_message": "No categories yet.",
+        "name_header": "Category Name",
+        "message": success_message,
+        "success_message": success_message,
+        "error_message": error_message,
+        "open_modal": open_modal,
+        "mode": "category",
+        "categories": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "q": q,
+        "selected_status": status,
+        "list_url": reverse("inventory:category_create"),
+        "export_url": reverse("inventory:category_export_excel"),
+    }
+
+
 @login_required(login_url="login")
 def store_create(request):
-    message = None
     success_message = None
     error_message = None
+    open_modal = False
 
     if request.method == "POST":
         form = StoreForm(request.POST)
@@ -475,22 +697,21 @@ def store_create(request):
             s.created_by = request.user
             s.save()
             success_message = f"Store '{s.store}' created."
-            message = success_message
             form = StoreForm()
         else:
             error_message = "Please check the store details."
+            open_modal = True
     else:
         form = StoreForm()
 
-    context = {
-        "form": form,
-        "title": "Add Store",
-        "message": message,
-        "success_message": success_message,
-        "error_message": error_message,
-        "stores": Store.objects.select_related("created_by").all(),
-        "mode": "store",
-    }
+    context = _build_master_context(
+        request=request,
+        mode="store",
+        form=form,
+        success_message=success_message,
+        error_message=error_message,
+        open_modal=open_modal,
+    )
     if request.headers.get("HX-Request"):
         return render(request, "partials/simple_master_partial.html", context)
     return render(request, "pages/simple_master_form.html", context)
@@ -507,26 +728,31 @@ def store_toggle_active(request, pk):
     success_message = f"Store '{store_obj.store}' marked as {status_label}."
 
     if request.headers.get("HX-Request"):
-        return render(
-            request,
-            "partials/simple_master_partial.html",
-            {
-                "form": StoreForm(),
-                "title": "Add Store",
-                "message": success_message,
-                "success_message": success_message,
-                "stores": Store.objects.select_related("created_by").all(),
-                "mode": "store",
-            },
+        context = _build_master_context(
+            request=request,
+            mode="store",
+            form=StoreForm(),
+            success_message=success_message,
         )
+        return render(request, "partials/simple_master_partial.html", context)
     return redirect("inventory:store_create")
 
 
 @login_required(login_url="login")
+def store_export_excel(request):
+    qs = get_filtered_stores(
+        q=request.GET.get("q", ""),
+        status=request.GET.get("status", ""),
+    )
+    buf = build_stores_workbook(qs)
+    return _xlsx_response(buf, "stores")
+
+
+@login_required(login_url="login")
 def category_create(request):
-    message = None
     success_message = None
     error_message = None
+    open_modal = False
 
     if request.method == "POST":
         form = ProductCategoryForm(request.POST)
@@ -535,22 +761,21 @@ def category_create(request):
             c.created_by = request.user
             c.save()
             success_message = f"Category '{c.category}' created."
-            message = success_message
             form = ProductCategoryForm()
         else:
             error_message = "Please check the category details."
+            open_modal = True
     else:
         form = ProductCategoryForm()
 
-    context = {
-        "form": form,
-        "title": "Add Product Category",
-        "message": message,
-        "success_message": success_message,
-        "error_message": error_message,
-        "categories": ProductCategory.objects.select_related("created_by").all(),
-        "mode": "category",
-    }
+    context = _build_master_context(
+        request=request,
+        mode="category",
+        form=form,
+        success_message=success_message,
+        error_message=error_message,
+        open_modal=open_modal,
+    )
     if request.headers.get("HX-Request"):
         return render(request, "partials/simple_master_partial.html", context)
     return render(request, "pages/simple_master_form.html", context)
@@ -567,19 +792,24 @@ def category_toggle_active(request, pk):
     success_message = f"Category '{category_obj.category}' marked as {status_label}."
 
     if request.headers.get("HX-Request"):
-        return render(
-            request,
-            "partials/simple_master_partial.html",
-            {
-                "form": ProductCategoryForm(),
-                "title": "Add Product Category",
-                "message": success_message,
-                "success_message": success_message,
-                "categories": ProductCategory.objects.select_related("created_by").all(),
-                "mode": "category",
-            },
+        context = _build_master_context(
+            request=request,
+            mode="category",
+            form=ProductCategoryForm(),
+            success_message=success_message,
         )
+        return render(request, "partials/simple_master_partial.html", context)
     return redirect("inventory:category_create")
+
+
+@login_required(login_url="login")
+def category_export_excel(request):
+    qs = get_filtered_categories(
+        q=request.GET.get("q", ""),
+        status=request.GET.get("status", ""),
+    )
+    buf = build_categories_workbook(qs)
+    return _xlsx_response(buf, "product_categories")
 
 @login_required(login_url="login")
 def invoice_store_products(request):
@@ -724,21 +954,51 @@ def invoice_list(request):
         start_dt=start_dt,
         end_dt=end_dt,
     )
-    totals = summarize_invoices(invoices)
 
-    return render(
-        request,
-        "pages/invoice_list.html",
-        {
-            "invoices": invoices,
-            "totals": totals,
-            "stores": stores,
-            "selected_store_id": selected_store_id,
-            "customer_query": customer_query,
-            "start_date": clean_start,
-            "end_date": clean_end,
-        },
+    if request.GET.get("export") == "excel":
+        return invoice_export_excel(request)
+
+    totals = summarize_invoices(invoices)
+    paginator, page_obj = paginate_queryset(
+        invoices,
+        request.GET.get("page"),
+        per_page=10,
     )
+
+    context = {
+        "invoices": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "totals": totals,
+        "stores": stores,
+        "selected_store_id": selected_store_id,
+        "customer_query": customer_query,
+        "start_date": clean_start,
+        "end_date": clean_end,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/invoice_list_table.html", context)
+    return render(request, "pages/invoice_list.html", context)
+
+
+@login_required(login_url="login")
+def invoice_export_excel(request):
+    selected_store_id = (request.GET.get("store") or "").strip()
+    customer_query = (request.GET.get("customer") or "").strip()
+
+    start_dt, end_dt, _, _ = parse_date_range(
+        request.GET.get("start_date"),
+        request.GET.get("end_date"),
+    )
+
+    invoices = get_filtered_invoices(
+        store_id=selected_store_id,
+        customer_query=customer_query,
+        start_dt=start_dt,
+        end_dt=end_dt,
+    )
+    buf = build_invoices_workbook(invoices)
+    return _xlsx_response(buf, "customer_invoices")
 
 @login_required(login_url="login")
 def invoice_detail(request, pk):
@@ -753,16 +1013,6 @@ def invoice_detail(request, pk):
 
 @login_required(login_url="login")
 def invoice_product_profit(request):
-    lines = (
-        InvoiceLine.objects.select_related(
-            "product",
-            "product__category",
-            "invoice",
-            "invoice__store",
-        )
-        .filter(invoice__status=Invoice.STATUS_ISSUED)
-    )
-
     stores = Store.objects.order_by("store")
     selected_store_id = (request.GET.get("store") or "").strip()
     search_query = (request.GET.get("q") or "").strip()
@@ -771,77 +1021,55 @@ def invoice_product_profit(request):
         request.GET.get("end_date"),
     )
 
-    if selected_store_id:
-        lines = lines.filter(invoice__store_id=selected_store_id)
-    if start_dt:
-        lines = lines.filter(invoice__invoice_date__gte=start_dt)
-    if end_dt:
-        lines = lines.filter(invoice__invoice_date__lte=end_dt)
-    if start_dt and end_dt and start_dt > end_dt:
-        lines = lines.none()
+    if request.GET.get("export") == "excel":
+        return invoice_product_profit_export_excel(request)
 
-    if search_query:
-        lines = lines.filter(
-            Q(product__product_name__icontains=search_query)
-            | Q(product__product_code__icontains=search_query)
-            | Q(product__category__category_name__icontains=search_query)
-        )
-
-    grouped = defaultdict(
-        lambda: {
-            "product_id_display": "—",
-            "product_category": "—",
-            "product_name": "",
-            "quantity_sold": Decimal("0.000"),
-            "cost_price": Decimal("0.00"),
-            "selling_price": Decimal("0.00"),
-            "discount": Decimal("0.00"),
-            "net_pay": Decimal("0.00"),
-            "profit": Decimal("0.00"),
-        }
+    product_rows, totals = get_invoice_product_profit_rows(
+        store_id=selected_store_id,
+        search_query=search_query,
+        start_dt=start_dt,
+        end_dt=end_dt,
     )
 
-    for line in lines:
-        product = line.product
-        qty = Decimal(str(line.quantity or Decimal("0.000")))
-        line_cost = Decimal(str(line.total_cost or Decimal("0.00")))
-        line_gross = Decimal(str(line.gross_amount or Decimal("0.00")))
-        line_discount = Decimal(str(line.discount or Decimal("0.00")))
-        line_net = Decimal(str(line.net_line_total or Decimal("0.00")))
-        line_profit = Decimal(str(line.line_profit or Decimal("0.00")))
-
-        bucket = grouped[line.product_id]
-        bucket["product_id_display"] = getattr(product, "product_code", None) or str(product.pk)
-        bucket["product_category"] = (
-            getattr(getattr(product, "category", None), "category_name", None)
-            or str(getattr(product, "category", None) or "—")
-        )
-        bucket["product_name"] = getattr(product, "product_name", None) or str(product)
-        bucket["quantity_sold"] += qty
-        bucket["cost_price"] += line_cost
-        bucket["selling_price"] += line_gross
-        bucket["discount"] += line_discount
-        bucket["net_pay"] += line_net
-        bucket["profit"] += line_profit
-
-    product_rows = sorted(
-        grouped.values(),
-        key=lambda r: r["profit"],
-        reverse=True,
+    paginator, page_obj = paginate_queryset(
+        product_rows,
+        request.GET.get("page"),
+        per_page=10,
     )
 
-    return render(
-        request,
-        "pages/invoice_product_profit.html",
-        {
-            "product_rows": product_rows,
-            "stores": stores,
-            "selected_store_id": selected_store_id,
-            "search_query": search_query,
-            "start_date": clean_start,
-            "end_date": clean_end,
-        },
+    context = {
+        "product_rows": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "totals": totals,
+        "stores": stores,
+        "selected_store_id": selected_store_id,
+        "search_query": search_query,
+        "start_date": clean_start,
+        "end_date": clean_end,
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/invoice_product_profit_table.html", context)
+    return render(request, "pages/invoice_product_profit.html", context)
+
+
+@login_required(login_url="login")
+def invoice_product_profit_export_excel(request):
+    selected_store_id = (request.GET.get("store") or "").strip()
+    search_query = (request.GET.get("q") or "").strip()
+    start_dt, end_dt, _, _ = parse_date_range(
+        request.GET.get("start_date"),
+        request.GET.get("end_date"),
     )
+
+    product_rows, _ = get_invoice_product_profit_rows(
+        store_id=selected_store_id,
+        search_query=search_query,
+        start_dt=start_dt,
+        end_dt=end_dt,
+    )
+    buf = build_invoice_product_profit_workbook(product_rows)
+    return _xlsx_response(buf, "profit_by_product")
 
 @login_required(login_url="login")
 @require_POST
@@ -881,8 +1109,19 @@ def daily_inventory_summary(request):
         end_date=end_date,
     )
 
+    if request.GET.get("export") == "excel":
+        return daily_inventory_summary_export_excel(request)
+
+    paginator, page_obj = paginate_queryset(
+        summary["rows"],
+        request.GET.get("page"),
+        per_page=10,
+    )
+
     context = {
-        "rows": summary["rows"],
+        "rows": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
         "totals": summary["totals"],
         "stores": Store.objects.filter(is_active=True).order_by("store"),
         "selected_store": store_id,
@@ -893,6 +1132,23 @@ def daily_inventory_summary(request):
     if request.headers.get("HX-Request"):
         return render(request, "partials/daily_inventory_summary_table.html", context)
     return render(request, "pages/daily_inventory_summary.html", context)
+
+
+@login_required(login_url="login")
+def daily_inventory_summary_export_excel(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_daily_inventory_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    buf = build_daily_inventory_summary_workbook(summary["rows"])
+    return _xlsx_response(buf, "daily_inventory_summary")
 
 
 @login_required(login_url="login")
@@ -909,8 +1165,19 @@ def daily_sales_summary(request):
         end_date=end_date,
     )
 
+    if request.GET.get("export") == "excel":
+        return daily_sales_summary_export_excel(request)
+
+    paginator, page_obj = paginate_queryset(
+        summary["rows"],
+        request.GET.get("page"),
+        per_page=10,
+    )
+
     context = {
-        "rows": summary["rows"],
+        "rows": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
         "totals": summary["totals"],
         "stores": Store.objects.filter(is_active=True).order_by("store"),
         "selected_store": store_id,
@@ -921,6 +1188,23 @@ def daily_sales_summary(request):
     if request.headers.get("HX-Request"):
         return render(request, "partials/daily_sales_summary_table.html", context)
     return render(request, "pages/daily_sales_summary.html", context)
+
+
+@login_required(login_url="login")
+def daily_sales_summary_export_excel(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_daily_sales_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    buf = build_daily_sales_summary_workbook(summary["rows"])
+    return _xlsx_response(buf, "daily_sales_summary")
 
 @login_required(login_url="login")
 def inventory_movement(request):
@@ -936,8 +1220,19 @@ def inventory_movement(request):
         end_date=end_date,
     )
 
+    if request.GET.get("export") == "excel":
+        return inventory_movement_export_excel(request)
+
+    paginator, page_obj = paginate_queryset(
+        summary["rows"],
+        request.GET.get("page"),
+        per_page=3,
+    )
+
     context = {
-        "rows": summary["rows"],
+        "rows": page_obj,
+        "page_obj": page_obj,
+        "paginator": paginator,
         "totals": summary["totals"],
         "stores": Store.objects.filter(is_active=True).order_by("store"),
         "selected_store": store_id,
@@ -950,6 +1245,24 @@ def inventory_movement(request):
     if request.headers.get("HX-Request"):
         return render(request, "partials/inventory_movement_table.html", context)
     return render(request, "pages/inventory_movement.html", context)
+
+
+@login_required(login_url="login")
+def inventory_movement_export_excel(request):
+    store_id = resolve_report_store_filter(request, request.GET.get("store"))
+    q = (request.GET.get("q") or "").strip()
+    start_date = (request.GET.get("start_date") or "").strip()
+    end_date = (request.GET.get("end_date") or "").strip()
+
+    summary = get_inventory_movement_summary(
+        store_id=store_id,
+        product_query=q,
+        start_date=start_date,
+        end_date=end_date,
+    )
+    buf = build_inventory_movement_workbook(summary["rows"])
+    return _xlsx_response(buf, "inventory_movement")
+
 
 @login_required(login_url="login")
 def transfer_out_create(request):

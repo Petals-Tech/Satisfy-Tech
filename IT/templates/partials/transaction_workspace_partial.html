@@ -1,0 +1,329 @@
+{% load humanize %}
+
+{% if success_message %}
+  <div class="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 dark:border-emerald-800 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+    {{ success_message }}
+  </div>
+{% endif %}
+
+<!-- Filter Bar -->
+<form
+  id="txnFilterForm"
+  method="get"
+  action="{% url 'inventory:transaction_create' %}"
+  hx-get="{% url 'inventory:transaction_create' %}"
+  hx-target="#txn-wrapper"
+  hx-swap="innerHTML"
+  hx-vals='{"page": "1"}'
+  hx-trigger="change, keyup delay:300ms from:#txnSearchInput"
+  class="mb-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-center gap-3 text-xs"
+>
+  <select
+    name="store"
+    {% if not can_switch_stores %}disabled{% endif %}
+    class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100 disabled:opacity-60"
+  >
+    {% if can_switch_stores %}
+      <option value="">All Stores</option>
+    {% endif %}
+    {% for s in stores %}
+      <option value="{{ s.pk }}" {% if selected_store == s.pk|stringformat:"s" %}selected{% endif %}>
+        {{ s.store }}
+      </option>
+    {% endfor %}
+  </select>
+
+  <select
+    name="type"
+    class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100"
+  >
+    <option value="">All Types</option>
+    <option value="Sales" {% if selected_type|lower == "sales" %}selected{% endif %}>Sales</option>
+    <option value="Purchase" {% if selected_type|lower == "purchase" %}selected{% endif %}>Purchase</option>
+    <option value="Return" {% if selected_type|lower == "return" %}selected{% endif %}>Return</option>
+    <option value="In-Transfer" {% if selected_type|lower == "in-transfer" %}selected{% endif %}>In-Transfer</option>
+    <option value="Out-Transfer" {% if selected_type|lower == "out-transfer" %}selected{% endif %}>Out-Transfer</option>
+  </select>
+
+  <input
+    id="txnSearchInput"
+    type="search"
+    name="q"
+    value="{{ q }}"
+    placeholder="Search txn ID, product, or ref..."
+    class="w-full sm:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-800 dark:text-slate-100"
+  />
+
+  <a
+    href="{% url 'inventory:transaction_create' %}"
+    class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+  >
+    Reset
+  </a>
+</form>
+
+<!-- Transactions Cards (Mobile) + Table (Desktop) -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+  <!-- Mobile Card View (< md) -->
+  <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+    {% for t in recent_transactions %}
+      <div class="p-4 space-y-2.5">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">{{ t.transaction_id }}</span>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ t.product.product_id }} - {{ t.product.product_name }}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ t.product_store.store }} &bull; {{ t.transaction_date|date:"Y-m-d H:i" }}</p>
+          </div>
+          <span class="rounded-md px-2 py-0.5 text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">
+            {{ t.transaction_type }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 rounded-xl p-2.5">
+          <div>
+            <span class="block text-[10px] text-slate-400">Quantity</span>
+            <span class="font-bold text-slate-900 dark:text-white">{{ t.quantity|floatformat:0 }}</span>
+          </div>
+          <div class="text-right">
+            <span class="block text-[10px] text-slate-400">Unit Price</span>
+            <span class="font-bold text-emerald-700 dark:text-emerald-400">₦{{ t.unit_price|floatformat:2|intcomma }}</span>
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">No transactions yet.</div>
+    {% endfor %}
+  </div>
+
+  <!-- Desktop Table View (>= md) -->
+  <div class="hidden md:block overflow-x-auto">
+    <table class="min-w-full text-left text-sm">
+      <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs uppercase text-slate-600 dark:text-slate-300">
+        <tr>
+          <th class="py-3 px-4">Txn ID</th>
+          <th class="py-3 px-4">Store</th>
+          <th class="py-3 px-4">Product</th>
+          <th class="py-3 px-4">Type</th>
+          <th class="py-3 px-4 text-right">Qty</th>
+          <th class="py-3 px-4 text-right">Unit Price</th>
+          <th class="py-3 px-4">Date</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for t in recent_transactions %}
+          <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+            <td class="py-3 px-4 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 whitespace-nowrap">{{ t.transaction_id }}</td>
+            <td class="py-3 px-4 whitespace-nowrap">{{ t.product_store.store }}</td>
+            <td class="py-3 px-4">{{ t.product.product_id }} - {{ t.product.product_name }}</td>
+            <td class="py-3 px-4 whitespace-nowrap">{{ t.transaction_type }}</td>
+            <td class="py-3 px-4 text-right font-semibold whitespace-nowrap">{{ t.quantity|floatformat:0 }}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">₦{{ t.unit_price|floatformat:2|intcomma }}</td>
+            <td class="py-3 px-4 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ t.transaction_date|date:"Y-m-d H:i" }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="py-8 text-center text-slate-500 dark:text-slate-400">No transactions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination Footer -->
+  {% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+      <div>
+        Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+        of <span class="font-semibold">{{ page_obj.paginator.count }}</span> transactions
+        (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <div class="flex items-center gap-1.5">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:transaction_create' %}?page={{ page_obj.previous_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-target="#txn-wrapper"
+               hx-swap="innerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+              Prev
+            </a>
+          {% endif %}
+
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+            {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+              <a href="?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+                 hx-get="{% url 'inventory:transaction_create' %}?page={{ num }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+                 hx-target="#txn-wrapper"
+                 hx-swap="innerHTML"
+                 class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+                {{ num }}
+              </a>
+            {% endif %}
+          {% endfor %}
+
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-get="{% url 'inventory:transaction_create' %}?page={{ page_obj.next_page_number }}{% if selected_store %}&store={{ selected_store|urlencode }}{% endif %}{% if selected_type %}&type={{ selected_type|urlencode }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               hx-target="#txn-wrapper"
+               hx-swap="innerHTML"
+               class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">
+              Next
+            </a>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- Record Transaction Modal -->
+<div
+  id="txnModal"
+  data-open-on-load="{% if open_modal %}true{% else %}false{% endif %}"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="txnModalTitle"
+>
+  <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
+    <div class="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+      <h2 id="txnModalTitle" class="text-lg font-bold text-slate-900 dark:text-white">
+        Record Inventory / Sales Transaction
+      </h2>
+      <button
+        type="button"
+        data-close-txn-modal
+        aria-label="Close modal"
+        class="rounded-lg px-2.5 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form
+      method="post"
+      hx-post="{% url 'inventory:transaction_create' %}"
+      hx-target="#txn-wrapper"
+      hx-swap="innerHTML"
+      class="space-y-4"
+    >
+      {% csrf_token %}
+
+      {% if error_message %}
+        <div class="rounded-lg border border-red-400 bg-red-100 p-3 text-xs text-red-800">
+          {{ error_message }}
+        </div>
+      {% endif %}
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Product</label>
+        <select
+          name="product"
+          id="id_product"
+          hx-get="{% url 'inventory:transaction_price_lookup' %}"
+          hx-trigger="change"
+          hx-target="#unit-price-wrapper"
+          hx-swap="outerHTML"
+          hx-include="[name='product_store'], [name='transaction_type']"
+          class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm w-full"
+        >
+          <option value="">---------</option>
+          {% for choice_val, choice_label in form.fields.product.choices %}
+            {% if choice_val %}
+              <option value="{{ choice_val }}" {% if form.product.value|stringformat:"s" == choice_val|stringformat:"s" %}selected{% endif %}>
+                {{ choice_label }}
+              </option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+
+      {% if not form.fields.product_store.widget.is_hidden %}
+        <div>
+          <label class="block text-sm font-medium mb-1">Product Store</label>
+          <select
+            name="product_store"
+            id="id_product_store"
+            hx-get="{% url 'inventory:transaction_price_lookup' %}"
+            hx-trigger="change"
+            hx-target="#unit-price-wrapper"
+            hx-swap="outerHTML"
+            hx-include="[name='product'], [name='transaction_type']"
+            class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm w-full"
+          >
+            <option value="">---------</option>
+            {% for choice_val, choice_label in form.fields.product_store.choices %}
+              {% if choice_val %}
+                <option value="{{ choice_val }}" {% if form.product_store.value|stringformat:"s" == choice_val|stringformat:"s" %}selected{% endif %}>
+                  {{ choice_label }}
+                </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+      {% else %}
+        {{ form.product_store }}
+        <p class="text-xs text-slate-500">
+          Store auto-selected: <strong>{{ active_store.store|default:"Unassigned" }}</strong>
+        </p>
+      {% endif %}
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Transaction Type</label>
+        <select
+          name="transaction_type"
+          id="id_transaction_type"
+          hx-get="{% url 'inventory:transaction_price_lookup' %}"
+          hx-trigger="change"
+          hx-target="#unit-price-wrapper"
+          hx-swap="outerHTML"
+          hx-include="[name='product'], [name='product_store']"
+          class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm w-full"
+        >
+          {% for choice_val, choice_label in form.fields.transaction_type.choices %}
+            <option value="{{ choice_val }}" {% if form.transaction_type.value|stringformat:"s" == choice_val|stringformat:"s" %}selected{% endif %}>
+              {{ choice_label }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Quantity</label>
+        {{ form.quantity }}
+      </div>
+
+      {% include "partials/unit_price_field.html" with price=form.unit_price.value|default:"0.00" is_sales=True %}
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Transaction Date</label>
+        {{ form.transaction_date }}
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Reference</label>
+        {{ form.reference }}
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Notes</label>
+        {{ form.notes }}
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          data-close-txn-modal
+          class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 cursor-pointer"
+        >
+          Submit Transaction
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

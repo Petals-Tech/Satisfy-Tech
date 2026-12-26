@@ -21,6 +21,7 @@
       hx-get="{% url 'inventory:inventory_movement' %}"
       hx-target="#inventoryMovementTableWrapper"
       hx-swap="outerHTML"
+      hx-vals='{"page": "1"}'
       hx-trigger="change, keyup delay:300ms from:#movementSearchInput"
       class="flex flex-wrap items-center gap-2.5"
     >
@@ -79,6 +80,15 @@
       </div>
 
       <a
+        id="movementExportExcelBtn"
+        href="{% url 'inventory:inventory_movement_export_excel' %}{% if selected_store or q or start_date or end_date %}?{% if selected_store %}store={{ selected_store|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}{% if start_date %}start_date={{ start_date|urlencode }}&{% endif %}{% if end_date %}end_date={{ end_date|urlencode }}{% endif %}{% endif %}"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition"
+      >
+        <i class="fas fa-file-excel"></i>
+        Export Excel
+      </a>
+
+      <a
         href="{% url 'inventory:inventory_movement' %}"
         class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
       >
@@ -96,8 +106,23 @@
   (function () {
     const fixedStartDate = "{{ start_date }}";
     const defaultEndDate = "{{ today_date }}";
+    const baseExportUrl = "{% url 'inventory:inventory_movement_export_excel' %}";
+    const form = document.getElementById("movementFilterForm");
     const startInput = document.getElementById("movementStartDate");
     const endInput = document.getElementById("movementEndDate");
+    const exportBtn = document.getElementById("movementExportExcelBtn");
+
+    function syncExportLink() {
+      if (!form || !exportBtn) return;
+      const fd = new FormData(form);
+      const params = new URLSearchParams();
+      for (const [k, v] of fd.entries()) {
+        const trimmed = (v || "").toString().trim();
+        if (trimmed) params.set(k, trimmed);
+      }
+      const qs = params.toString();
+      exportBtn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
 
     function enforceStartAndEndDates() {
       if (startInput) {
@@ -115,9 +140,11 @@
           }
         }
       }
+      syncExportLink();
     }
 
-    endInput?.addEventListener("change", enforceStartAndEndDates);
+    form?.addEventListener("input", syncExportLink);
+    form?.addEventListener("change", enforceStartAndEndDates);
     document.body.addEventListener("htmx:afterSwap", function (evt) {
       if (evt.target && evt.target.id === "inventoryMovementTableWrapper") {
         enforceStartAndEndDates();

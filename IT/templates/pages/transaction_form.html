@@ -4,8 +4,108 @@
 {% block title %}Inventory Transaction{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-6">Record Inventory / Sales Transaction</h1>
-<div id="txn-wrapper">
-  {% include "partials/transaction_form_partial.html" %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+      Inventory / Sales Transactions
+    </h1>
+    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+      Record stock movements and review paginated transaction history
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <a
+      id="txnExportExcelBtn"
+      href="{% url 'inventory:transaction_export_excel' %}"
+      class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition"
+    >
+      <i class="fas fa-file-excel"></i>
+      Export Excel
+    </a>
+
+    <button
+      type="button"
+      id="openTxnModalBtn"
+      class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-sm transition cursor-pointer"
+    >
+      + Record Transaction
+    </button>
+  </div>
 </div>
+
+<div id="txn-wrapper">
+  {% include "partials/transaction_workspace_partial.html" %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const baseExportUrl = "{% url 'inventory:transaction_export_excel' %}";
+
+    function getModal() {
+      return document.getElementById("txnModal");
+    }
+
+    function openModal() {
+      const modal = getModal();
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      const modal = getModal();
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function syncExportLink() {
+      const btn = document.getElementById("txnExportExcelBtn");
+      const form = document.getElementById("txnFilterForm");
+      if (!btn || !form) return;
+      const params = new URLSearchParams();
+      new FormData(form).forEach((v, k) => {
+        const trimmed = (v || "").toString().trim();
+        if (trimmed) params.set(k, trimmed);
+      });
+      const qs = params.toString();
+      btn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    document.addEventListener("click", function (e) {
+      if (e.target.closest("#openTxnModalBtn")) {
+        openModal();
+      } else if (e.target.closest("[data-close-txn-modal]") || e.target.id === "txnModal") {
+        closeModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeModal();
+    });
+
+    document.addEventListener("DOMContentLoaded", function () {
+      syncExportLink();
+      const modal = getModal();
+      if (modal && modal.dataset.openOnLoad === "true") {
+        openModal();
+      }
+    });
+
+    document.body.addEventListener("htmx:afterSwap", function (evt) {
+      if (evt.target && evt.target.id === "txn-wrapper") {
+        syncExportLink();
+        const modal = getModal();
+        if (modal && modal.dataset.openOnLoad === "true") {
+          openModal();
+        } else {
+          closeModal();
+        }
+      }
+    });
+  })();
+</script>
 {% endblock %}

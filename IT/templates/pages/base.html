@@ -224,204 +224,251 @@
         </div>
 
         <!-- Primary Navigation -->
-        <nav class="px-3 py-4 space-y-1 text-sm" aria-label="Sidebar Navigation">
-          <!-- Collapsible Group: Stock & Reports -->
-          <div data-sidebar-group>
-            <button
-              type="button"
-              onclick="toggleGroup('menuStockReports', 'chevronStockReports', this)"
-              class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
-              aria-expanded="false"
-            >
-              <span class="flex items-center gap-3">
-                <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2z" />
-                </svg>
-                <span>Stock &amp; Reports</span>
-              </span>
-              <svg id="chevronStockReports" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="menuStockReports" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
-              <a
-                href="{% url 'inventory:inventory_store_list' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Store Balances
-              </a>
-              <a
-                href="{% url 'inventory:inventory_movement' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Inventory Movement
-              </a>
-              <a
-                href="{% url 'inventory:daily_inventory_summary' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Daily Inventory Summary
-              </a>
-              <a
-                href="{% url 'inventory:daily_sales_summary' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Daily Sales Summary
-              </a>
-              <!-- Inside your Stock & Reports collapsible dropdown list -->
-              <a
-                  href="{% url 'inventory:transfer_out_create' %}"
-                  class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition {% if request.resolver_match.url_name == 'transfer_out_create' %}bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold{% endif %}"
+        {% if request.user.is_authenticated %}
+          <nav class="px-3 py-4 space-y-1 text-sm" aria-label="Sidebar Navigation">
+            <!-- Collapsible Group: Stock & Reports -->
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_stock_reports or request.user.can_access_inventory_balance or request.user.can_access_inventory_movement or request.user.can_access_inventory_summary or request.user.can_access_inventory_transfer or request.user.can_access_inventory_history %}
+              <div data-sidebar-group>
+                <button
+                  type="button"
+                  onclick="toggleGroup('menuStockReports', 'chevronStockReports', this)"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+                  aria-expanded="false"
                 >
-                  <span>Out-Transfer</span>
-              </a>
-              <a
-                  href="{% url 'inventory:transfer_receive_list' %}"
-                  class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition {% if request.resolver_match.url_name in 'transfer_receive_list,transfer_receive_detail' %}bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold{% endif %}"
+                  <span class="flex items-center gap-3">
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-6m4 6V7m4 10v-4M5 21h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2z" />
+                    </svg>
+                    <span>Stock &amp; Reports</span>
+                  </span>
+                  <svg id="chevronStockReports" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div id="menuStockReports" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_stock_reports or request.user.can_access_inventory_balance %}
+                    <a
+                      href="{% url 'inventory:inventory_store_list' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Store Balances
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_stock_reports or request.user.can_access_inventory_movement %}
+                    <a
+                      href="{% url 'inventory:inventory_movement' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Inventory Movement
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_stock_reports or request.user.can_access_inventory_summary %}
+                    <a
+                      href="{% url 'inventory:daily_inventory_summary' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Daily Inventory Summary
+                    </a>
+                    <a
+                      href="{% url 'inventory:daily_sales_summary' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Daily Sales Summary
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_stock_reports or request.user.can_access_inventory_transfer %}
+                    <a
+                      href="{% url 'inventory:transfer_out_create' %}"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition {% if request.resolver_match.url_name == 'transfer_out_create' %}bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold{% endif %}"
+                    >
+                      <span>Out-Transfer</span>
+                    </a>
+                    <a
+                      href="{% url 'inventory:transfer_receive_list' %}"
+                      class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition {% if request.resolver_match.url_name in 'transfer_receive_list,transfer_receive_detail' %}bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-semibold{% endif %}"
+                    >
+                      <span>Receive Transfers</span>
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Collapsible Group: Sales & Invoicing -->
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_sales_invoicing or request.user.can_access_customer_invoice or request.user.can_access_invoice_history or request.user.can_access_product_profit %}
+              <div data-sidebar-group>
+                <button
+                  type="button"
+                  onclick="toggleGroup('menuSalesInvoicing', 'chevronSalesInvoicing', this)"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+                  aria-expanded="false"
                 >
-                  <span>Receive Transfers</span>
-              </a>
-          
-            </div>
-          </div>
+                  <span class="flex items-center gap-3">
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z" />
+                    </svg>
+                    <span>Sales &amp; Invoicing</span>
+                  </span>
+                  <svg id="chevronSalesInvoicing" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div id="menuSalesInvoicing" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_sales_invoicing or request.user.can_access_customer_invoice %}
+                    <a
+                      href="{% url 'inventory:invoice_create' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      New Customer Invoice
+                    </a>
+                    <a
+                      href="{% url 'inventory:invoice_list' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Customer Invoices
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_sales_invoicing or request.user.can_access_product_profit %}
+                    <a
+                      href="{% url 'inventory:invoice_product_profit' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Profit by Product
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_sales_invoicing or request.user.can_access_invoice_history %}
+                    <a
+                      href="{% url 'inventory:transaction_create' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Record Transaction
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
 
-          <!-- Collapsible Group: Sales & Invoicing -->
-          <div data-sidebar-group>
-            <button
-              type="button"
-              onclick="toggleGroup('menuSalesInvoicing', 'chevronSalesInvoicing', this)"
-              class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
-              aria-expanded="false"
-            >
-              <span class="flex items-center gap-3">
+            <!-- Collapsible Group: Pricing (SCD2) -->
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_pricing or request.user.can_access_selling_price or request.user.can_access_cost_price %}
+              <div data-sidebar-group>
+                <button
+                  type="button"
+                  onclick="toggleGroup('menuPricingScd2', 'chevronPricingScd2', this)"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+                  aria-expanded="false"
+                >
+                  <span class="flex items-center gap-3">
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 0 1 0 2.828l-7 7a2 2 0 0 1-2.828 0l-7-7A1.994 1.994 0 0 1 3 12V7a4 4 0 0 1 4-4z" />
+                    </svg>
+                    <span>Pricing </span>
+                  </span>
+                  <svg id="chevronPricingScd2" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div id="menuPricingScd2" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_pricing or request.user.can_access_selling_price %}
+                    <a
+                      href="{% url 'inventory:selling_price_manage' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Selling Prices
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_pricing or request.user.can_access_cost_price %}
+                    <a
+                      href="{% url 'inventory:cost_price_manage' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Cost Prices
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
+
+            <!-- Collapsible Group: Catalog & Setup -->
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_catalog_setup or request.user.can_access_product_setup or request.user.can_access_product_list or request.user.can_access_store_setup or request.user.can_access_product_category_setup %}
+              <div data-sidebar-group>
+                <button
+                  type="button"
+                  onclick="toggleGroup('menuCatalog', 'chevronCatalog', this)"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
+                  aria-expanded="false"
+                >
+                  <span class="flex items-center gap-3">
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                    <span>Product Catalog &amp; Setup</span>
+                  </span>
+                  <svg id="chevronCatalog" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div id="menuCatalog" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_catalog_setup or request.user.can_access_product_list %}
+                    <a
+                      href="{% url 'inventory:product_list' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Products List
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_catalog_setup or request.user.can_access_product_setup %}
+                    <a
+                      href="{% url 'inventory:product_create' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Create Product
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_catalog_setup or request.user.can_access_store_setup %}
+                    <a
+                      href="{% url 'inventory:store_create' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Store Management
+                    </a>
+                  {% endif %}
+                  {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_catalog_setup or request.user.can_access_product_category_setup %}
+                    <a
+                      href="{% url 'inventory:category_create' %}"
+                      class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+                    >
+                      Product Category Management
+                    </a>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
+
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_inquiries %}
+              <a
+                href="{% url 'inventory:inquiry_list' %}"
+                class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+              >
                 <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
                 </svg>
-                <span>Sales &amp; Invoicing</span>
-              </span>
-              <svg id="chevronSalesInvoicing" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="menuSalesInvoicing" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
-              <a
-                href="{% url 'inventory:invoice_create' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                New Customer Invoice
+                <span>Inquiries</span>
               </a>
-              <a
-                href="{% url 'inventory:invoice_list' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Customer Invoices
-              </a>
-              <a
-                href="{% url 'inventory:invoice_product_profit' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Profit by Product
-              </a>
-              <a
-                href="{% url 'inventory:transaction_create' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Record Transaction
-              </a>
-            </div>
-          </div>
+            {% endif %}
 
-          <!-- Collapsible Group: Pricing (SCD2) -->
-          <div data-sidebar-group>
-            <button
-              type="button"
-              onclick="toggleGroup('menuPricingScd2', 'chevronPricingScd2', this)"
-              class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
-              aria-expanded="false"
-            >
-              <span class="flex items-center gap-3">
+            {% if request.user.is_staff or request.user.is_superuser or request.user.can_access_staff_list %}
+              <a
+                href="{% url 'inventory:staff_record' %}"
+                class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
+              >
                 <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 0 1 0 2.828l-7 7a2 2 0 0 1-2.828 0l-7-7A1.994 1.994 0 0 1 3 12V7a4 4 0 0 1 4-4z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a4 4 0 0 0-3-3.87M9 20H4v-2a4 4 0 0 1 3-3.87m9-4a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm6 2a3 3 0 1 0-2.24-5" />
                 </svg>
-                <span>Pricing (SCD2)</span>
-              </span>
-              <svg id="chevronPricingScd2" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="menuPricingScd2" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
-              <a
-                href="{% url 'inventory:selling_price_manage' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Selling Prices (SCD2)
+                <span>Staff Directory</span>
               </a>
-              <a
-                href="{% url 'inventory:cost_price_manage' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Cost Prices (SCD2)
-              </a>
-            </div>
-          </div>
-
-          <!-- Collapsible Group: Catalog & Setup -->
-          <div data-sidebar-group>
-            <button
-              type="button"
-              onclick="toggleGroup('menuCatalog', 'chevronCatalog', this)"
-              class="w-full flex items-center justify-between rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition cursor-pointer"
-              aria-expanded="false"
-            >
-              <span class="flex items-center gap-3">
-                <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-                <span>Catalog &amp; Setup</span>
-              </span>
-              <svg id="chevronCatalog" class="w-4 h-4 text-slate-400 -rotate-90 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <div id="menuCatalog" class="hidden mt-1 ml-7 space-y-1 border-l border-slate-200 dark:border-slate-700 pl-3">
-              <a
-                href="{% url 'inventory:product_list' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Products List
-              </a>
-              <a
-                href="{% url 'inventory:product_create' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                New Product
-              </a>
-              <a
-                href="{% url 'inventory:store_create' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Store
-              </a>
-              <a
-                href="{% url 'inventory:category_create' %}"
-                class="block rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-              >
-                Category
-              </a>
-            </div>
-          </div>
-
-          <a
-            href="{% url 'inventory:inquiry_list' %}"
-            class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-700 dark:hover:text-blue-400 transition"
-          >
-            <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
-            </svg>
-            <span>Inquiries</span>
-          </a>
-
-        </nav>
+            {% endif %}
+          </nav>
+        {% endif %}
       </div>
 
       <!-- Bottom Account Actions & Brand Footer -->

@@ -1,0 +1,118 @@
+<div id="staff-workspace" class="space-y-4">
+  {% if success_message %}
+    <div class="rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 dark:border-emerald-800 px-4 py-3 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+      {{ success_message }}
+    </div>
+  {% endif %}
+
+  <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <!-- Mobile Cards (< md) -->
+    <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+      {% for u in page_obj %}
+        <div class="p-4 space-y-2.5">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="font-mono text-xs font-semibold text-blue-600">{{ u.staff_id|default:"N/A" }}</span>
+              <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ u.first_name }} {{ u.last_name }}</h3>
+              <p class="text-xs text-slate-500">{{ u.email }}</p>
+            </div>
+            <span class="rounded px-2 py-0.5 text-xs font-semibold {% if u.is_active %}bg-emerald-100 text-emerald-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+              {{ u.status }}
+            </span>
+          </div>
+          <div class="flex flex-wrap justify-between gap-2 text-xs text-slate-500">
+            <span>{{ u.store.store|default:"Unassigned" }}</span>
+            <span>{{ u.grade|default:"N/A" }}</span>
+            <span>{{ u.hire_date|date:"d/m/Y"|default:"-" }}</span>
+          </div>
+          <div class="flex justify-end pt-1">
+            <a href="{% url 'inventory:update_staff' u.pk %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium">Edit</a>
+          </div>
+        </div>
+      {% empty %}
+        <div class="p-8 text-center text-xs text-slate-500">No staff records found.</div>
+      {% endfor %}
+    </div>
+
+    <!-- Desktop Table (>= md) -->
+    <div class="hidden md:block overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-xs uppercase text-slate-600 dark:text-slate-300">
+          <tr>
+            <th class="py-3 px-4">Staff ID</th>
+            <th class="py-3 px-4">Name</th>
+            <th class="py-3 px-4">Email</th>
+            <th class="py-3 px-4">Store</th>
+            <th class="py-3 px-4">Grade</th>
+            <th class="py-3 px-4">Hire Date</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          {% for u in page_obj %}
+            <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              <td class="py-3 px-4 font-mono text-xs font-semibold text-blue-600 whitespace-nowrap">{{ u.staff_id|default:"N/A" }}</td>
+              <td class="py-3 px-4 font-medium whitespace-nowrap">{{ u.first_name }} {{ u.last_name }}</td>
+              <td class="py-3 px-4 text-xs">{{ u.email }}</td>
+              <td class="py-3 px-4 text-xs whitespace-nowrap">{{ u.store.store|default:"Unassigned" }}</td>
+              <td class="py-3 px-4 text-xs whitespace-nowrap">{{ u.grade|default:"N/A" }}</td>
+              <td class="py-3 px-4 text-xs whitespace-nowrap">{{ u.hire_date|date:"d/m/Y"|default:"-" }}</td>
+              <td class="py-3 px-4 text-xs whitespace-nowrap">
+                <span class="rounded px-2 py-0.5 font-semibold {% if u.is_active %}bg-emerald-100 text-emerald-800{% else %}bg-slate-100 text-slate-700{% endif %}">
+                  {{ u.status }}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <a href="{% url 'inventory:update_staff' u.pk %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
+                  Edit
+                </a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="py-8 text-center text-slate-500">No staff records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj and page_obj.paginator.count > 0 %}
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 text-xs text-slate-600 dark:text-slate-300">
+        <div>
+          Showing <span class="font-semibold">{{ page_obj.start_index }}</span>–<span class="font-semibold">{{ page_obj.end_index }}</span>
+          of <span class="font-semibold">{{ page_obj.paginator.count }}</span> staff
+          (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+          <div class="flex items-center gap-1.5">
+            {% if page_obj.has_previous %}
+              <a href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                 hx-get="{% url 'inventory:staff_record' %}?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                 hx-target="#staff-workspace"
+                 hx-swap="outerHTML"
+                 class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">Prev</a>
+            {% endif %}
+            {% for num in page_obj.paginator.page_range %}
+              {% if num == page_obj.number %}
+                <span class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">{{ num }}</span>
+              {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+                <a href="?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                   hx-get="{% url 'inventory:staff_record' %}?page={{ num }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                   hx-target="#staff-workspace"
+                   hx-swap="outerHTML"
+                   class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">{{ num }}</a>
+              {% endif %}
+            {% endfor %}
+            {% if page_obj.has_next %}
+              <a href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                 hx-get="{% url 'inventory:staff_record' %}?page={{ page_obj.next_page_number }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_store_id %}&store={{ selected_store_id|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter|urlencode }}{% endif %}"
+                 hx-target="#staff-workspace"
+                 hx-swap="outerHTML"
+                 class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium">Next</a>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>

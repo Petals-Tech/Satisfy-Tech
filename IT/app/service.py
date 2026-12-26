@@ -2,7 +2,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from collections import defaultdict
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F, IntegerField, Q, Sum, Value
+from django.db.models import F, IntegerField, Q, Sum, Value, CharField, Q
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 from .utils import parse_date_range
@@ -11,6 +11,12 @@ from io import BytesIO
 from .models import *
 from access.models import *
 from .utils import *
+
+from django.contrib.auth import get_user_model
+from django.db.models.functions import Cast
+
+
+User = get_user_model()
 
 def can_switch_stores(user) -> bool:
     if not user or not getattr(user, "is_authenticated", False):
@@ -1558,4 +1564,90 @@ def build_categories_workbook(queryset) -> BytesIO:
         queryset=queryset,
         sheet_title="Product Categories",
         columns=CATEGORY_COLUMNS,
+    )
+
+STAFF_DIRECTORY_COLUMNS = [
+    ("Staff ID", lambda u: u.staff_id or "N/A"),
+    ("First Name", lambda u: u.first_name),
+    ("Last Name", lambda u: u.last_name),
+    ("Email", lambda u: u.email),
+    ("NIN", lambda u: u.NIN or "-"),
+    ("Phone Number", lambda u: u.phone_number or "-"),
+    ("Store", lambda u: u.store.store if getattr(u, "store", None) else "Unassigned"),
+    ("Grade", lambda u: u.get_grade_display() if u.grade else "N/A"),
+    ("Hire Date", lambda u: u.hire_date.strftime("%d/%m/%Y") if u.hire_date else "-"),
+    ("Status", lambda u: u.status or ("Active" if u.is_active else "Inactive")),
+    ("Active Login", lambda u: "Yes" if u.is_active else "No"),
+]
+
+
+def is_staff_admin(user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_staff or user.is_superuser))
+
+
+def has_staff_list_access(user) -> bool:
+    return bool(
+        user
+        and user.is_authenticated
+        and (
+            user.is_staff
+            or user.is_superuser
+            or getattr(user, "can_access_staff_list", False)
+        )
+    )
+
+
+def get_filtered_staff(*, user, q: str = "", status: str = "", store_id: str = ""):
+    user_store = getattr(user, "store", None)
+    can_view_all = bool(
+        getattr(user, "is_superuser", False)
+        or getattr(user, "can_access_all_stores", False)
+        or getattr(user, "can_switch_stores", False)
+        or user_store is None
+    )
+
+    qs = User.objects.select_related("store").exclude(is_superuser=True)
+    if not can_view_all:
+        qs = qs.filter(store=user_store)
+
+    store_clean = (store_id or "").strip()
+    if store_clean and can_view_all:
+        qs = qs.filter(store_id=store_clean)
+
+    status_clean = (status or "").strip()
+    if status_clean:
+        qs = qs.filter(status=status_clean)
+
+    q_clean = (q or "").strip()
+    if q_clean:
+        qs = (
+            qs.annotate(
+                hire_date_str=Cast("hire_date", CharField()),
+                dob_str=Cast("dob", CharField()),
+                exit_date_str=Cast("exit_date", CharField()),
+            )
+            .filter(
+                Q(staff_id__icontains=q_clean)
+                | Q(first_name__icontains=q_clean)
+                | Q(last_name__icontains=q_clean)
+                | Q(email__icontains=q_clean)
+                | Q(phone_number__icontains=q_clean)
+                | Q(NIN__icontains=q_clean)
+                | Q(grade__icontains=q_clean)
+                | Q(store__store__icontains=q_clean)
+                | Q(hire_date_str__icontains=q_clean)
+                | Q(dob_str__icontains=q_clean)
+                | Q(exit_date_str__icontains=q_clean)
+            )
+            .distinct()
+        )
+
+    return qs.order_by("-date_joined", "-id")
+
+
+def build_staff_workbook(queryset) -> BytesIO:
+    return export_queryset_to_xlsx(
+        queryset=queryset,
+        sheet_title="Staff Directory",
+        columns=STAFF_DIRECTORY_COLUMNS,
     )

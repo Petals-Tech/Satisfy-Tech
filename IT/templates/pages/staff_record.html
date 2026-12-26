@@ -1,0 +1,141 @@
+{% extends "pages/base.html" %}
+{% block title %}Staff Directory{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Staff Directory</h1>
+      <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+        Manage staff profiles, store assignments, and module access permissions
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <a
+        id="staffExportExcelBtn"
+        href="{% url 'inventory:staff_export_excel' %}"
+        class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition"
+      >
+        <i class="fas fa-file-excel"></i>
+        Export Excel
+      </a>
+      {% if request.user.is_staff or request.user.is_superuser %}
+        <button
+          type="button"
+          id="openStaffModalBtn"
+          class="inline-flex items-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer"
+        >
+          + Register Staff
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Total Staff</p>
+      <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ total_users }}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Active Logins</p>
+      <p class="text-2xl font-bold text-emerald-600 mt-1">{{ active_users }}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Staff Flagged</p>
+      <p class="text-2xl font-bold text-blue-600 mt-1">{{ staff_count }}</p>
+    </div>
+  </div>
+
+  <form
+    id="staffFilterForm"
+    method="get"
+    action="{% url 'inventory:staff_record' %}"
+    hx-get="{% url 'inventory:staff_record' %}"
+    hx-target="#staff-workspace"
+    hx-swap="outerHTML"
+    hx-vals='{"page": "1"}'
+    hx-trigger="change, keyup delay:300ms from:#staffSearchInput"
+    class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-center gap-3 text-xs"
+  >
+    <input
+      id="staffSearchInput"
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="Search ID, name, email, NIN, store, date..."
+      class="w-full sm:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2"
+    />
+    <select name="store" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2">
+      <option value="">All Stores</option>
+      {% for s in stores %}
+        <option value="{{ s.pk }}" {% if selected_store_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.store }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2">
+      <option value="">All Statuses</option>
+      <option value="Active" {% if status_filter == "Active" %}selected{% endif %}>Active</option>
+      <option value="Suspended" {% if status_filter == "Suspended" %}selected{% endif %}>Suspended</option>
+      <option value="Exited" {% if status_filter == "Exited" %}selected{% endif %}>Exited</option>
+    </select>
+    <a href="{% url 'inventory:staff_record' %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 font-semibold">Reset</a>
+  </form>
+
+  {% include "partials/staff_record_table.html" %}
+</div>
+
+<div id="staffModal" data-open-on-load="{% if open_modal %}true{% else %}false{% endif %}" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs">
+  <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6">
+    <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-lg font-bold text-slate-900 dark:text-white">Register New Staff Member</h2>
+      <button type="button" data-close-staff-modal class="rounded-lg px-2.5 py-1 text-sm font-semibold text-slate-500 cursor-pointer">&times;</button>
+    </div>
+    <div id="staffModalBody">
+      {% include "partials/staff_form_inner.html" with submit_label="Register Staff" %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    const baseExportUrl = "{% url 'inventory:staff_export_excel' %}";
+    const modal = document.getElementById("staffModal");
+    const openModal = () => { modal?.classList.remove("hidden"); modal?.classList.add("flex"); };
+    const closeModal = () => { modal?.classList.add("hidden"); modal?.classList.remove("flex"); };
+
+    function syncExportLink() {
+      const form = document.getElementById("staffFilterForm");
+      const btn = document.getElementById("staffExportExcelBtn");
+      if (!form || !btn) return;
+      const params = new URLSearchParams();
+      new FormData(form).forEach((v, k) => {
+        const trimmed = (v || "").toString().trim();
+        if (trimmed) params.set(k, trimmed);
+      });
+      const qs = params.toString();
+      btn.href = qs ? `${baseExportUrl}?${qs}` : baseExportUrl;
+    }
+
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#openStaffModalBtn")) openModal();
+      else if (e.target.closest("[data-close-staff-modal]") || e.target.id === "staffModal") closeModal();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+    document.addEventListener("DOMContentLoaded", () => {
+      syncExportLink();
+      if (modal?.dataset.openOnLoad === "true") openModal();
+    });
+    document.body.addEventListener("htmx:afterSwap", (evt) => {
+      if (evt.target && evt.target.id === "staff-workspace") {
+        syncExportLink();
+        closeModal();
+      }
+    });
+    document.body.addEventListener("htmx:responseError", (evt) => {
+      if (evt.detail?.target?.id === "staffModalBody") openModal();
+    });
+  })();
+</script>
+{% endblock %}

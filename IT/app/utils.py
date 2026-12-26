@@ -366,3 +366,37 @@ def export_queryset_to_xlsx(
     rows = ([extractor(obj) for _, extractor in columns] for obj in queryset)
     return build_xlsx_workbook(sheet_title=sheet_title, headers=headers, rows=rows)
 
+STAFF_PERMISSION_FIELDS = [
+    ("Staff & Store Access", [
+        "can_access_staff_list",
+        "can_switch_stores",
+        "can_access_all_stores",
+    ]),
+    ("Stock & Reports", [
+        "can_access_stock_reports",
+        "can_access_inventory_balance",
+        "can_access_inventory_movement",
+        "can_access_inventory_summary",
+        "can_access_inventory_transfer",
+        "can_access_inventory_history",
+    ]),
+    ("Sales & Invoicing", [
+        "can_access_sales_invoicing",
+        "can_access_customer_invoice",
+        "can_access_invoice_history",
+        "can_access_product_profit",
+    ]),
+    ("Pricing (SCD2)", [
+        "can_access_pricing",
+        "can_access_selling_price",
+        "can_access_cost_price",
+    ]),
+    ("Catalog & Inquiries", [
+        "can_access_catalog_setup",
+        "can_access_product_setup",
+        "can_access_product_list",
+        "can_access_store_setup",
+        "can_access_product_category_setup",
+        "can_access_inquiries",
+    ]),
+]

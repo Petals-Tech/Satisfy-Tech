@@ -140,16 +140,33 @@ class User(AbstractUser):
 
     # Staff List Permission
     can_access_staff_list = models.BooleanField("Staff List Access", default=False)
+    
+    can_access_all_stores = models.BooleanField("All Stores Access", default=False)
 
     # Group Permissions
-    can_access_inventory = models.BooleanField("Inventory Access", default=False)
-    can_access_sales = models.BooleanField("Sales Access", default=False)
-    can_access_account = models.BooleanField("Account Access", default=False)
-    can_access_pricing = models.BooleanField("Pricing Access", default=False)
-    can_access_purchase = models.BooleanField("Purchase Access", default=False)
-    can_access_stock = models.BooleanField("Stock Access", default=False)
-    can_access_repairunit = models.BooleanField("Repair Unit Access", default=False)
+    can_access_stock_reports = models.BooleanField("Stock & Reports Access", default=False)
+    can_access_inventory_balance = models.BooleanField("Inventory Balance Access", default=False)
+    can_access_inventory_movement = models.BooleanField("Inventory Movement Access", default=False)
+    can_access_inventory_summary = models.BooleanField("Inventory Summary Access", default=False)
+    can_access_inventory_transfer = models.BooleanField("Inventory Transfer Access", default=False)
+    can_access_inventory_history  = models.BooleanField("Inventory History Access", default=False)
     
+    can_access_sales_invoicing = models.BooleanField("Sales Invoicing Access", default=False)
+    can_access_customer_invoice = models.BooleanField("Customer Invoice Access", default=False)
+    can_access_invoice_history = models.BooleanField("Invoice History Access", default=False)
+    can_access_product_profit = models.BooleanField("Product Profit Access", default=False)
+    
+    can_access_pricing = models.BooleanField("Pricing Access", default=False)
+    can_access_selling_price = models.BooleanField("Selling Price Access", default=False)
+    can_access_cost_price = models.BooleanField("Cost Price Access", default=False)
+    
+    can_access_catalog_setup = models.BooleanField("Catalog Setup Access", default=False)
+    can_access_product_setup = models.BooleanField("Product Setup Access", default=False)
+    can_access_product_list = models.BooleanField("Product List Access", default=False)
+    can_access_store_setup = models.BooleanField("Store Setup Access", default=False)
+    can_access_product_category_setup = models.BooleanField("Product Category Setup Access", default=False)
+    
+    can_access_inquiries = models.BooleanField("Inquiries Access", default=False)
     
 
     USERNAME_FIELD = "email"

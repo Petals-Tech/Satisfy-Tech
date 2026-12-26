@@ -5,7 +5,7 @@ import json # Ensure this is at the top of views.py
 from io import BytesIO
 from decimal import Decimal
 from django.http import JsonResponse
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q, Count, Sum
 from django.http import HttpResponse, HttpResponseBadRequest
@@ -13,6 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib.auth import get_user_model
 from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.urls import reverse
 
 from .forms import *
 from .models import *
@@ -1721,6 +1722,194 @@ def inquiry_detail_remark_view(request, pk: int):
             "remark_form": remark_form,
         },
     )
+
+@login_required(login_url="login")
+def check_nin(request):
+    nin = (request.GET.get("NIN") or "").strip()
+    user_id = request.GET.get("user_id") or request.GET.get("candidate_id")
+    if not nin:
+        return HttpResponse("")
+    if len(nin) != 11 or not nin.isdigit():
+        return HttpResponse(
+            '<span class="text-rose-600 text-xs mt-1 block">NIN must be exactly 11 numeric digits.</span>'
+        )
+    qs = User.objects.filter(NIN=nin)
+    if user_id:
+        qs = qs.exclude(pk=user_id)
+    if qs.exists():
+        return HttpResponse(
+            '<span class="text-rose-600 text-xs mt-1 block">This NIN is already registered to another staff member.</span>'
+        )
+    return HttpResponse(
+        '<span class="text-emerald-600 text-xs mt-1 block">NIN is available.</span>'
+    )
+
+
+@login_required(login_url="login")
+def check_ph(request):
+    ph = (request.GET.get("phone_number") or "").strip()
+    user_id = request.GET.get("user_id") or request.GET.get("candidate_id")
+    if not ph:
+        return HttpResponse("")
+    if len(ph) != 11 or not ph.isdigit():
+        return HttpResponse(
+            '<span class="text-rose-600 text-xs mt-1 block">Phone number must be exactly 11 numeric digits.</span>'
+        )
+    qs = User.objects.filter(phone_number=ph)
+    if user_id:
+        qs = qs.exclude(pk=user_id)
+    if qs.exists():
+        return HttpResponse(
+            '<span class="text-rose-600 text-xs mt-1 block">This phone number is already registered to another staff member.</span>'
+        )
+    return HttpResponse(
+        '<span class="text-emerald-600 text-xs mt-1 block">Phone number is available.</span>'
+    )
+
+
+@login_required(login_url="login")
+@user_passes_test(has_staff_list_access, login_url="/access-denied/")
+def staff_record(request):
+    q = (request.GET.get("q") or "").strip()
+    status_filter = (request.GET.get("status") or "").strip()
+    store_id = (request.GET.get("store") or "").strip()
+
+    users_qs = get_filtered_staff(
+        user=request.user,
+        q=q,
+        status=status_filter,
+        store_id=store_id,
+    )
+
+    if request.GET.get("export") == "excel":
+        return staff_export_excel(request)
+
+    total_users = users_qs.count()
+    active_users = users_qs.filter(is_active=True).count()
+    staff_count = users_qs.filter(is_staff=True).count()
+
+    paginator, page_obj = paginate_queryset(users_qs, request.GET.get("page"), per_page=10)
+    stores = Store.objects.filter(is_active=True).order_by("store")
+
+    context = {
+        "form": StaffRegistrationForm(),
+        "open_modal": False,
+        "total_users": total_users,
+        "active_users": active_users,
+        "staff_count": staff_count,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "stores": stores,
+        "q": q,
+        "status_filter": status_filter,
+        "selected_store_id": store_id,
+    }
+
+    if request.headers.get("HX-Request"):
+        return render(request, "partials/staff_record_table.html", context)
+    return render(request, "pages/staff_record.html", context)
+
+
+@login_required(login_url="login")
+@user_passes_test(has_staff_list_access, login_url="/access-denied/")
+def staff_export_excel(request):
+    users_qs = get_filtered_staff(
+        user=request.user,
+        q=request.GET.get("q", ""),
+        status=request.GET.get("status", ""),
+        store_id=request.GET.get("store", ""),
+    )
+    buf = build_staff_workbook(users_qs)
+    return _xlsx_response(buf, "staff_records")
+
+
+@login_required(login_url="login")
+@user_passes_test(is_staff_admin, login_url="/access-denied/")
+def register_staff_view(request):
+    open_modal = False
+    success_message = None
+
+    if request.method == "POST":
+        form = StaffRegistrationForm(request.POST, request.FILES)
+        if form.is_valid():
+            staff_user = form.save()
+            success_message = (
+                f"Staff account for {staff_user.email} created with ID: {staff_user.staff_id}."
+            )
+            if request.headers.get("HX-Request"):
+                users_qs = get_filtered_staff(user=request.user)
+                paginator, page_obj = paginate_queryset(users_qs, 1, per_page=10)
+                return render(
+                    request,
+                    "partials/staff_record_table.html",
+                    {
+                        "form": StaffRegistrationForm(),
+                        "open_modal": False,
+                        "success_message": success_message,
+                        "page_obj": page_obj,
+                        "paginator": paginator,
+                        "total_users": users_qs.count(),
+                        "active_users": users_qs.filter(is_active=True).count(),
+                        "staff_count": users_qs.filter(is_staff=True).count(),
+                        "stores": Store.objects.filter(is_active=True).order_by("store"),
+                        "q": "",
+                        "status_filter": "",
+                        "selected_store_id": "",
+                    },
+                )
+            messages.success(request, success_message)
+            return redirect("inventory:staff_record")
+        open_modal = True
+        if request.headers.get("HX-Request"):
+            return render(
+                request,
+                "partials/staff_form_inner.html",
+                {"form": form, "submit_label": "Register Staff"},
+                status=400,
+            )
+    else:
+        form = StaffRegistrationForm()
+
+    return render(
+        request,
+        "account/register_staff.html",
+        {"form": form, "open_modal": open_modal},
+    )
+
+
+@login_required(login_url="login")
+@user_passes_test(is_staff_admin, login_url="/access-denied/")
+def update_staff_view(request, pk: int):
+    staff_member = get_object_or_404(User, pk=pk)
+
+    if request.method == "POST":
+        form = StaffRegistrationForm(request.POST, request.FILES, instance=staff_member)
+        if form.is_valid():
+            staff_member = form.save()
+            msg = f"Staff profile for {staff_member.email} updated successfully."
+            messages.success(request, msg)
+            target_url = reverse("inventory:staff_record")
+            if request.headers.get("HX-Request"):
+                response = HttpResponse(status=200)
+                response["HX-Redirect"] = target_url
+                return response
+            return redirect(target_url)
+        if request.headers.get("HX-Request"):
+            return render(
+                request,
+                "partials/staff_form_inner.html",
+                {"form": form, "staff_member": staff_member, "submit_label": "Save Changes"},
+                status=400,
+            )
+    else:
+        form = StaffRegistrationForm(instance=staff_member)
+
+    return render(
+        request,
+        "account/update_staff.html",
+        {"form": form, "staff_member": staff_member},
+    )
+    
 
 def healthcheck(request):
     return redirect("inventory:inventory_store_list")

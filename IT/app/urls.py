@@ -73,4 +73,12 @@ urlpatterns = [
     # Reusable Excel Exports (Products & Service Inquiries)
     path("products/export/excel/", views.products_export_excel, name="products_export_excel"),
     path("inquiries/export/excel/", views.inquiries_export_excel, name="inquiries_export_excel"),
+    
+    path("staff/", views.staff_record, name="staff_record"),
+    path("staff/export/excel/", views.staff_export_excel, name="staff_export_excel"),
+    path("staff/register/", views.register_staff_view, name="register_staff"),
+    path("staff/<int:pk>/edit/", views.update_staff_view, name="update_staff"),
+    path("staff/check-nin/", views.check_nin, name="check_nin"),
+    path("staff/check-phone/", views.check_ph, name="check_ph"),
+    
 ]

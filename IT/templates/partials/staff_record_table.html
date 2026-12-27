@@ -5,6 +5,21 @@
     </div>
   {% endif %}
 
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Total Staff</p>
+      <p class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ total_users }}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Active Logins</p>
+      <p class="text-2xl font-bold text-emerald-600 mt-1">{{ active_users }}</p>
+    </div>
+    <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+      <p class="text-xs text-slate-500">Staff Flagged</p>
+      <p class="text-2xl font-bold text-blue-600 mt-1">{{ staff_count }}</p>
+    </div>
+  </div>
+
   <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
     <!-- Mobile Cards (< md) -->
     <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
@@ -25,9 +40,21 @@
             <span>{{ u.grade|default:"N/A" }}</span>
             <span>{{ u.hire_date|date:"d/m/Y"|default:"-" }}</span>
           </div>
-          <div class="flex justify-end pt-1">
-            <a href="{% url 'inventory:update_staff' u.pk %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium">Edit</a>
-          </div>
+          {% if request.user.is_staff or request.user.is_superuser %}
+            <div class="flex justify-end pt-1">
+              <button
+                type="button"
+                hx-get="{% url 'inventory:update_staff' u.pk %}"
+                hx-target="#staffModalBody"
+                hx-swap="innerHTML"
+                data-open-edit-staff-modal
+                data-modal-title="Update Staff Profile — {{ u.first_name }} {{ u.last_name }}"
+                class="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                Edit
+              </button>
+            </div>
+          {% endif %}
         </div>
       {% empty %}
         <div class="p-8 text-center text-xs text-slate-500">No staff records found.</div>
@@ -64,9 +91,21 @@
                 </span>
               </td>
               <td class="py-3 px-4 text-right whitespace-nowrap">
-                <a href="{% url 'inventory:update_staff' u.pk %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800">
-                  Edit
-                </a>
+                {% if request.user.is_staff or request.user.is_superuser %}
+                  <button
+                    type="button"
+                    hx-get="{% url 'inventory:update_staff' u.pk %}"
+                    hx-target="#staffModalBody"
+                    hx-swap="innerHTML"
+                    data-open-edit-staff-modal
+                    data-modal-title="Update Staff Profile — {{ u.first_name }} {{ u.last_name }}"
+                    class="rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                {% else %}
+                  <span class="text-xs text-slate-400">—</span>
+                {% endif %}
               </td>
             </tr>
           {% empty %}

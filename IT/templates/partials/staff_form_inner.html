@@ -3,17 +3,33 @@
   enctype="multipart/form-data"
   action="{% if staff_member %}{% url 'inventory:update_staff' staff_member.pk %}{% else %}{% url 'inventory:register_staff' %}{% endif %}"
   hx-post="{% if staff_member %}{% url 'inventory:update_staff' staff_member.pk %}{% else %}{% url 'inventory:register_staff' %}{% endif %}"
-  {% if not staff_member %}
-    hx-target="#staff-workspace"
-    hx-swap="outerHTML"
-  {% endif %}
+  hx-target="#staff-workspace"
+  hx-swap="outerHTML"
+  hx-include="#staffFilterForm [name='q'], #staffFilterForm [name='store'], #staffFilterForm [name='status']"
+  data-staff-form
   class="space-y-5 text-left"
 >
   {% csrf_token %}
 
+  {% if staff_member and staff_member.profile_pic %}
+    <div class="flex items-center gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+      <img
+        src="{{ staff_member.profile_pic.url }}"
+        alt="{{ staff_member.email }}"
+        class="h-12 w-12 rounded-full object-cover border border-slate-200 dark:border-slate-700"
+      />
+      <div class="text-xs">
+        <p class="font-semibold text-slate-900 dark:text-white">{{ staff_member.staff_id|default:"No ID" }}</p>
+        <p class="text-slate-500 dark:text-slate-400">Upload a new file below to replace the profile picture.</p>
+      </div>
+    </div>
+  {% endif %}
+
   {% if form.non_field_errors %}
-    <div class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800">
-      {{ form.non_field_errors|striptags }}
+    <div class="rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/50 dark:border-rose-800 px-4 py-3 text-xs text-rose-800 dark:text-rose-200 space-y-1">
+      {% for err in form.non_field_errors %}
+        <p>{{ err }}</p>
+      {% endfor %}
     </div>
   {% endif %}
 
@@ -21,102 +37,184 @@
     <div>
       <label for="{{ form.first_name.id_for_label }}" class="block text-xs font-semibold mb-1">First Name</label>
       {{ form.first_name }}
-      {% if form.first_name.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.first_name.errors|striptags }}</p>{% endif %}
+      {% for err in form.first_name.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.last_name.id_for_label }}" class="block text-xs font-semibold mb-1">Last Name</label>
       {{ form.last_name }}
-      {% if form.last_name.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.last_name.errors|striptags }}</p>{% endif %}
+      {% for err in form.last_name.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
 
     <div class="sm:col-span-2">
       <label for="{{ form.email.id_for_label }}" class="block text-xs font-semibold mb-1">Email</label>
       {{ form.email }}
-      {% if form.email.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.email.errors|striptags }}</p>{% endif %}
+      {% for err in form.email.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
 
     <div>
       <label for="{{ form.NIN.id_for_label }}" class="block text-xs font-semibold mb-1">NIN</label>
       {{ form.NIN }}
       <div id="nin-error"></div>
-      {% if form.NIN.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.NIN.errors|striptags }}</p>{% endif %}
+      {% for err in form.NIN.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.phone_number.id_for_label }}" class="block text-xs font-semibold mb-1">Phone Number</label>
       {{ form.phone_number }}
       <div id="ph-error"></div>
-      {% if form.phone_number.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.phone_number.errors|striptags }}</p>{% endif %}
+      {% for err in form.phone_number.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
 
     {% if form.password %}
       <div>
         <label for="{{ form.password.id_for_label }}" class="block text-xs font-semibold mb-1">Password</label>
-        {{ form.password }}
-        {% if form.password.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.password.errors|striptags }}</p>{% endif %}
+        <div class="relative">
+          {{ form.password }}
+          <button
+            type="button"
+            data-toggle-password="{{ form.password.id_for_label }}"
+            aria-label="Toggle password visibility"
+            aria-pressed="false"
+            class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <i class="fas fa-eye text-xs" data-eye-icon></i>
+          </button>
+        </div>
+        {% for err in form.password.errors %}
+          <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+        {% endfor %}
       </div>
+
       <div>
         <label for="{{ form.confirm_password.id_for_label }}" class="block text-xs font-semibold mb-1">Confirm Password</label>
-        {{ form.confirm_password }}
-        {% if form.confirm_password.errors %}<p class="text-xs text-rose-600 mt-1">{{ form.confirm_password.errors|striptags }}</p>{% endif %}
+        <div class="relative">
+          {{ form.confirm_password }}
+          <button
+            type="button"
+            data-toggle-password="{{ form.confirm_password.id_for_label }}"
+            aria-label="Toggle confirm password visibility"
+            aria-pressed="false"
+            class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <i class="fas fa-eye text-xs" data-eye-icon></i>
+          </button>
+        </div>
+        {% for err in form.confirm_password.errors %}
+          <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+        {% endfor %}
       </div>
     {% endif %}
 
     <div>
       <label for="{{ form.store.id_for_label }}" class="block text-xs font-semibold mb-1">Assigned Store</label>
       {{ form.store }}
+      {% for err in form.store.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.grade.id_for_label }}" class="block text-xs font-semibold mb-1">Grade</label>
       {{ form.grade }}
+      {% for err in form.grade.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.gender.id_for_label }}" class="block text-xs font-semibold mb-1">Gender</label>
       {{ form.gender }}
+      {% for err in form.gender.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.status.id_for_label }}" class="block text-xs font-semibold mb-1">Employment Status</label>
       {{ form.status }}
+      {% for err in form.status.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
 
     <div>
       <label for="{{ form.dob.id_for_label }}" class="block text-xs font-semibold mb-1">Date of Birth</label>
       {{ form.dob }}
+      {% for err in form.dob.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.hire_date.id_for_label }}" class="block text-xs font-semibold mb-1">Hire Date</label>
       {{ form.hire_date }}
+      {% for err in form.hire_date.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.exit_date.id_for_label }}" class="block text-xs font-semibold mb-1">Exit Date</label>
       {{ form.exit_date }}
+      {% for err in form.exit_date.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
+
     <div>
       <label for="{{ form.profile_pic.id_for_label }}" class="block text-xs font-semibold mb-1">Profile Picture</label>
       {{ form.profile_pic }}
+      {% for err in form.profile_pic.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
 
     <div class="sm:col-span-2">
       <label for="{{ form.address.id_for_label }}" class="block text-xs font-semibold mb-1">Address</label>
       {{ form.address }}
+      {% for err in form.address.errors %}
+        <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+      {% endfor %}
     </div>
   </div>
 
-  <div class="flex items-center gap-2 pt-1">
-    {{ form.is_active }}
-    <label for="{{ form.is_active.id_for_label }}" class="text-xs font-semibold cursor-pointer">Active Account (Can Log In)</label>
+  <div>
+    <div class="flex items-center gap-2 pt-1">
+      {{ form.is_active }}
+      <label for="{{ form.is_active.id_for_label }}" class="text-xs font-semibold cursor-pointer">Active Account (Can Log In)</label>
+    </div>
+    {% for err in form.is_active.errors %}
+      <p class="text-xs text-rose-600 dark:text-rose-400 mt-1">{{ err }}</p>
+    {% endfor %}
   </div>
 
   <div class="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-4">
-    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Module & Store Permissions</h3>
+    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Module &amp; Store Permissions</h3>
     {% for group_title, fields in form.permission_groups %}
       <div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
         <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ group_title }}</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {% for bf in fields %}
-            <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
-              {{ bf }}
-              <span>{{ bf.label }}</span>
-            </label>
+            <div class="space-y-0.5">
+              <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
+                {{ bf }}
+                <span>{{ bf.label }}</span>
+              </label>
+              {% for err in bf.errors %}
+                <p class="text-xs text-rose-600 dark:text-rose-400">{{ err }}</p>
+              {% endfor %}
+            </div>
           {% endfor %}
         </div>
       </div>
@@ -124,15 +222,9 @@
   </div>
 
   <div class="flex items-center justify-end gap-2 pt-2">
-    {% if not staff_member %}
-      <button type="button" data-close-staff-modal class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold">
-        Cancel
-      </button>
-    {% else %}
-      <a href="{% url 'inventory:staff_record' %}" class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold">
-        Back
-      </a>
-    {% endif %}
+    <button type="button" data-close-staff-modal class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold cursor-pointer">
+      Cancel
+    </button>
     <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer">
       {{ submit_label|default:"Save Staff" }}
     </button>

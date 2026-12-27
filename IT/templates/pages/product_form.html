@@ -2,7 +2,7 @@
 {% block title %}{% if is_edit %}Edit Product{% else %}Create Product{% endif %}{% endblock %}
 
 {% block content %}
-<div class="flex items-center justify-between mb-6">
+<div id="product-form-top" class="flex items-center justify-between mb-6">
   <h1 class="text-2xl font-bold">
     {% if is_edit %}Edit Product ({{ product.product_id }}){% else %}Create Product{% endif %}
   </h1>
@@ -21,7 +21,9 @@
 <script>
   function addPropertyRow() {
     const container = document.getElementById("property-rows");
+    if (!container) return;
     const firstRow = container.querySelector(".property-row");
+    if (!firstRow) return;
     const clone = firstRow.cloneNode(true);
     clone.querySelectorAll("input").forEach((input) => {
       input.value = "";
@@ -31,12 +33,54 @@
 
   function removePropertyRow(btn) {
     const container = document.getElementById("property-rows");
+    if (!container) return;
     const rows = container.querySelectorAll(".property-row");
     if (rows.length > 1) {
       btn.closest(".property-row").remove();
-    } else {
+    } else if (rows[0]) {
       rows[0].querySelectorAll("input").forEach((input) => (input.value = ""));
     }
   }
+
+  function dismissAlert(el) {
+    if (!el || el.dataset.dismissed === "true") return;
+    el.dataset.dismissed = "true";
+    if (el._dismissTimer) clearTimeout(el._dismissTimer);
+    el.classList.add("opacity-0");
+    setTimeout(() => el.remove(), 300);
+  }
+
+  function initProductFormAlerts(root = document) {
+    root.querySelectorAll("[data-auto-dismiss-alert]").forEach((alertEl) => {
+      if (alertEl._dismissTimer) clearTimeout(alertEl._dismissTimer);
+      alertEl._dismissTimer = setTimeout(() => dismissAlert(alertEl), 10000);
+    });
+  }
+
+  function scrollProductFormToTop() {
+    const topAnchor = document.getElementById("product-form-top");
+    if (topAnchor) {
+      topAnchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target.closest("[data-dismiss-alert]");
+    if (btn) {
+      dismissAlert(btn.closest("[data-auto-dismiss-alert]"));
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initProductFormAlerts(document);
+  });
+
+  document.body.addEventListener("htmx:afterSwap", function (evt) {
+    if (evt.target && evt.target.id === "product-form-wrapper") {
+      initProductFormAlerts(evt.target);
+      scrollProductFormToTop();
+    }
+  });
 </script>
 {% endblock %}

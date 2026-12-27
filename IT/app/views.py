@@ -43,6 +43,7 @@ def product_create_or_edit(request, pk=None):
     is_edit = product is not None
     success_message = None
     error_message = None
+    reset_properties = False
 
     if request.method == "POST":
         form = ProductForm(request.POST, request.FILES, instance=product)
@@ -58,14 +59,17 @@ def product_create_or_edit(request, pk=None):
                     properties=_extract_properties_from_post(request),
                     image_files=form.cleaned_data.get("images") or [],
                 )
-                success_message = (
-                    f"Product {saved_product.product_id} updated successfully."
-                    if is_edit
-                    else f"Product {saved_product.product_id} created successfully."
-                )
-                product = saved_product
-                is_edit = True
-                form = ProductForm(instance=product)
+                if is_edit:
+                    success_message = f"Product {saved_product.product_id} updated successfully."
+                    product = saved_product
+                    form = ProductForm(instance=product)
+                else:
+                    success_message = f"Product {saved_product.product_id} created successfully."
+                    # Reset to a blank create form
+                    product = None
+                    is_edit = False
+                    form = ProductForm()
+                    reset_properties = True
             except ValidationError as exc:
                 error_message = "; ".join(exc.messages)
         else:
@@ -77,8 +81,9 @@ def product_create_or_edit(request, pk=None):
         "form": form,
         "product": product,
         "is_edit": is_edit,
-        "existing_properties": product.properties.all() if product else [],
-        "existing_images": product.images.all() if product else [],
+        "reset_properties": reset_properties,
+        "existing_properties": [] if reset_properties else (product.properties.all() if product else []),
+        "existing_images": [] if reset_properties else (product.images.all() if product else []),
         "success_message": success_message,
         "error_message": error_message,
     }
@@ -1534,7 +1539,10 @@ def product_list_view(request):
         )
 
     categories = ProductCategory.objects.order_by("category")
-    products = _attach_card_meta(qs)
+
+    paginator = Paginator(qs, 36)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    products = _attach_card_meta(page_obj.object_list)
 
     return render(
         request,
@@ -1542,10 +1550,12 @@ def product_list_view(request):
         {
             "active_page": "products",
             "products": products,
+            "page_obj": page_obj,
+            "paginator": paginator,
             "categories": categories,
             "selected_category": category_id,
             "q": q,
-            "total_count": len(products),
+            "total_count": paginator.count,
         },
     )
 
@@ -1723,6 +1733,36 @@ def inquiry_detail_remark_view(request, pk: int):
         },
     )
 
+def _staff_workspace_context(*, request, success_message=None, form=None, open_modal=False):
+    q = (request.POST.get("q") or request.GET.get("q") or "").strip()
+    status_filter = (request.POST.get("status") or request.GET.get("status") or "").strip()
+    store_id = (request.POST.get("store") or request.GET.get("store") or "").strip()
+    page = request.POST.get("page") or request.GET.get("page") or 1
+
+    users_qs = get_filtered_staff(
+        user=request.user,
+        q=q,
+        status=status_filter,
+        store_id=store_id,
+    )
+    paginator, page_obj = paginate_queryset(users_qs, page, per_page=10)
+
+    return {
+        "form": form or StaffRegistrationForm(),
+        "open_modal": open_modal,
+        "success_message": success_message,
+        "total_users": users_qs.count(),
+        "active_users": users_qs.filter(is_active=True).count(),
+        "staff_count": users_qs.filter(is_staff=True).count(),
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "stores": Store.objects.filter(is_active=True).order_by("store"),
+        "q": q,
+        "status_filter": status_filter,
+        "selected_store_id": store_id,
+    }
+
+
 @login_required(login_url="login")
 def check_nin(request):
     nin = (request.GET.get("NIN") or "").strip()
@@ -1770,41 +1810,10 @@ def check_ph(request):
 @login_required(login_url="login")
 @user_passes_test(has_staff_list_access, login_url="/access-denied/")
 def staff_record(request):
-    q = (request.GET.get("q") or "").strip()
-    status_filter = (request.GET.get("status") or "").strip()
-    store_id = (request.GET.get("store") or "").strip()
-
-    users_qs = get_filtered_staff(
-        user=request.user,
-        q=q,
-        status=status_filter,
-        store_id=store_id,
-    )
-
     if request.GET.get("export") == "excel":
         return staff_export_excel(request)
 
-    total_users = users_qs.count()
-    active_users = users_qs.filter(is_active=True).count()
-    staff_count = users_qs.filter(is_staff=True).count()
-
-    paginator, page_obj = paginate_queryset(users_qs, request.GET.get("page"), per_page=10)
-    stores = Store.objects.filter(is_active=True).order_by("store")
-
-    context = {
-        "form": StaffRegistrationForm(),
-        "open_modal": False,
-        "total_users": total_users,
-        "active_users": active_users,
-        "staff_count": staff_count,
-        "page_obj": page_obj,
-        "paginator": paginator,
-        "stores": stores,
-        "q": q,
-        "status_filter": status_filter,
-        "selected_store_id": store_id,
-    }
-
+    context = _staff_workspace_context(request=request)
     if request.headers.get("HX-Request"):
         return render(request, "partials/staff_record_table.html", context)
     return render(request, "pages/staff_record.html", context)
@@ -1826,9 +1835,6 @@ def staff_export_excel(request):
 @login_required(login_url="login")
 @user_passes_test(is_staff_admin, login_url="/access-denied/")
 def register_staff_view(request):
-    open_modal = False
-    success_message = None
-
     if request.method == "POST":
         form = StaffRegistrationForm(request.POST, request.FILES)
         if form.is_valid():
@@ -1837,29 +1843,15 @@ def register_staff_view(request):
                 f"Staff account for {staff_user.email} created with ID: {staff_user.staff_id}."
             )
             if request.headers.get("HX-Request"):
-                users_qs = get_filtered_staff(user=request.user)
-                paginator, page_obj = paginate_queryset(users_qs, 1, per_page=10)
-                return render(
-                    request,
-                    "partials/staff_record_table.html",
-                    {
-                        "form": StaffRegistrationForm(),
-                        "open_modal": False,
-                        "success_message": success_message,
-                        "page_obj": page_obj,
-                        "paginator": paginator,
-                        "total_users": users_qs.count(),
-                        "active_users": users_qs.filter(is_active=True).count(),
-                        "staff_count": users_qs.filter(is_staff=True).count(),
-                        "stores": Store.objects.filter(is_active=True).order_by("store"),
-                        "q": "",
-                        "status_filter": "",
-                        "selected_store_id": "",
-                    },
+                context = _staff_workspace_context(
+                    request=request,
+                    success_message=success_message,
+                    form=StaffRegistrationForm(),
+                    open_modal=False,
                 )
-            messages.success(request, success_message)
+                return render(request, "partials/staff_record_table.html", context)
             return redirect("inventory:staff_record")
-        open_modal = True
+
         if request.headers.get("HX-Request"):
             return render(
                 request,
@@ -1867,14 +1859,17 @@ def register_staff_view(request):
                 {"form": form, "submit_label": "Register Staff"},
                 status=400,
             )
-    else:
-        form = StaffRegistrationForm()
+        context = _staff_workspace_context(request=request, form=form, open_modal=True)
+        return render(request, "pages/staff_record.html", context)
 
-    return render(
-        request,
-        "account/register_staff.html",
-        {"form": form, "open_modal": open_modal},
-    )
+    form = StaffRegistrationForm()
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "partials/staff_form_inner.html",
+            {"form": form, "submit_label": "Register Staff"},
+        )
+    return redirect("inventory:staff_record")
 
 
 @login_required(login_url="login")
@@ -1886,30 +1881,44 @@ def update_staff_view(request, pk: int):
         form = StaffRegistrationForm(request.POST, request.FILES, instance=staff_member)
         if form.is_valid():
             staff_member = form.save()
-            msg = f"Staff profile for {staff_member.email} updated successfully."
-            messages.success(request, msg)
-            target_url = reverse("inventory:staff_record")
+            success_message = f"Staff profile for {staff_member.email} updated successfully."
             if request.headers.get("HX-Request"):
-                response = HttpResponse(status=200)
-                response["HX-Redirect"] = target_url
-                return response
-            return redirect(target_url)
+                context = _staff_workspace_context(
+                    request=request,
+                    success_message=success_message,
+                    form=StaffRegistrationForm(),
+                    open_modal=False,
+                )
+                return render(request, "partials/staff_record_table.html", context)
+            return redirect("inventory:staff_record")
+
         if request.headers.get("HX-Request"):
             return render(
                 request,
                 "partials/staff_form_inner.html",
-                {"form": form, "staff_member": staff_member, "submit_label": "Save Changes"},
+                {
+                    "form": form,
+                    "staff_member": staff_member,
+                    "submit_label": "Save Changes",
+                },
                 status=400,
             )
-    else:
-        form = StaffRegistrationForm(instance=staff_member)
+        context = _staff_workspace_context(request=request, form=form, open_modal=True)
+        context["edit_staff_member"] = staff_member
+        return render(request, "pages/staff_record.html", context)
 
-    return render(
-        request,
-        "account/update_staff.html",
-        {"form": form, "staff_member": staff_member},
-    )
-    
+    form = StaffRegistrationForm(instance=staff_member)
+    if request.headers.get("HX-Request"):
+        return render(
+            request,
+            "partials/staff_form_inner.html",
+            {
+                "form": form,
+                "staff_member": staff_member,
+                "submit_label": "Save Changes",
+            },
+        )
+    return redirect("inventory:staff_record")
 
 def healthcheck(request):
     return redirect("inventory:inventory_store_list")

@@ -289,6 +289,45 @@
     }
   </script>
 
+  <script>
+      // 1. Disable Right-Click (Context Menu)
+      document.addEventListener('contextmenu', function(e) {
+          e.preventDefault();
+      });
+
+      // 2. Disable Keyboard Shortcuts for Developer Tools and Source Code
+      document.addEventListener('keydown', function(e) {
+          // Disable F12 (Standard Dev Tools key)
+          if (e.key === 'F12' || e.keyCode === 123) {
+              e.preventDefault();
+          }
+          
+          // Disable Ctrl+U or Cmd+U (View Page Source)
+          if (e.ctrlKey && (e.key === 'u' || e.key === 'U' || e.keyCode === 85)) {
+              e.preventDefault();
+          }
+          
+          // Disable Ctrl+Shift+I or Cmd+Option+I (Inspect Element)
+          if (e.ctrlKey && e.shiftKey && (e.key === 'i' || e.key === 'I' || e.keyCode === 73)) {
+              e.preventDefault();
+          }
+          
+          // Disable Ctrl+Shift+J or Cmd+Option+J (Console)
+          if (e.ctrlKey && e.shiftKey && (e.key === 'j' || e.key === 'J' || e.keyCode === 74)) {
+              e.preventDefault();
+          }
+          
+          // Disable Ctrl+S or Cmd+S (Save Page as HTML)
+          if (e.ctrlKey && (e.key === 's' || e.key === 'S' || e.keyCode === 83)) {
+              e.preventDefault();
+          }
+          
+          // Disable Ctrl+P or Cmd+P (Print Page - sometimes used to extract data)
+          if (e.ctrlKey && (e.key === 'p' || e.key === 'P' || e.keyCode === 80)) {
+              e.preventDefault();
+          }
+      });
+  </script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -24,6 +24,7 @@
       </button>
     </div>
   {% endif %}
+
   {% if error_message %}
     <div
       data-auto-dismiss-alert
@@ -35,7 +36,7 @@
         type="button"
         data-dismiss-alert
         aria-label="Close alert"
-        class="shrink-0 rounded px-1.5 py-0.5 text-base font-bold leading-none text-red-700 dark:text-rose-300 hover:bg-red-200/70 dark:hover:bg-rose-900/60 cursor-pointer"
+        class="shrink-0 rounded px-1.5 py-0.5 text-base font-bold leading-none text-red-700 dark:text-rose-300 hover:bg-red-200/70 dark:hover:bg-emerald-900/60 cursor-pointer"
       >
         &times;
       </button>
@@ -50,12 +51,21 @@
     </div>
   {% endif %}
 
-  <div class="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 sm:p-8 shadow-sm space-y-6 [&_input:not([type='checkbox']):not([type='radio'])]:w-full [&_select]:w-full [&_textarea]:w-full [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:rounded-xl [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border-slate-300 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:border-slate-700 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:bg-slate-50 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:bg-slate-800/80 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:px-3.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:py-2.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-sm [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-slate-900 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:text-white [&_select]:rounded-xl [&_select]:border [&_select]:border-slate-300 [&_select]:dark:border-slate-700 [&_select]:bg-slate-50 [&_select]:dark:bg-slate-800/80 [&_select]:px-3.5 [&_select]:py-2.5 [&_select]:text-sm [&_select]:text-slate-900 [&_select]:dark:text-white [&_textarea]:rounded-xl [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:dark:border-slate-700 [&_textarea]:bg-slate-50 [&_textarea]:dark:bg-slate-800/80 [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:text-sm [&_textarea]:text-slate-900 [&_textarea]:dark:text-white [&_textarea]:min-h-[120px] [&_input[type='file']]:block [&_input[type='file']]:text-sm [&_input[type='file']]:text-slate-600 [&_input[type='file']]:dark:text-slate-300 [&_input[type='file']]:file:mr-3 [&_input[type='file']]:file:rounded-lg [&_input[type='file']]:file:border-0 [&_input[type='file']]:file:bg-blue-600 [&_input[type='file']]:file:px-3.5 [&_input[type='file']]:file:py-2 [&_input[type='file']]:file:text-xs [&_input[type='file']]:file:font-semibold [&_input[type='file']]:file:text-white hover:[&_input[type='file']]:file:bg-blue-700">
+  <div class="w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 p-6 sm:p-8 shadow-sm space-y-6 [&_input:not([type='checkbox']):not([type='radio'])]:w-full [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:w-full [&_textarea]:w-full [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:rounded-xl [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:border-slate-300 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:border-slate-700 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:bg-slate-50 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:bg-slate-800/80 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:px-3.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:py-2.5 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-sm [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:text-slate-900 [&_input:not([type='file']):not([type='checkbox']):not([type='radio'])]:dark:text-white [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:rounded-xl [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:border [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:border-slate-300 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:dark:border-slate-700 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:bg-slate-50 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:dark:bg-slate-800/80 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:px-3.5 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:py-2.5 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:text-sm [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:text-slate-900 [&_select:not(.hidden):not([hidden]):not(.ts-hidden-accessible)]:dark:text-white [&_textarea]:rounded-xl [&_textarea]:border [&_textarea]:border-slate-300 [&_textarea]:dark:border-slate-700 [&_textarea]:bg-slate-50 [&_textarea]:dark:bg-slate-800/80 [&_textarea]:px-3.5 [&_textarea]:py-2.5 [&_textarea]:text-sm [&_textarea]:text-slate-900 [&_textarea]:dark:text-white [&_textarea]:min-h-[120px] [&_input[type='file']]:block [&_input[type='file']]:text-sm [&_input[type='file']]:text-slate-600 [&_input[type='file']]:dark:text-slate-300 [&_input[type='file']]:file:mr-3 [&_input[type='file']]:file:rounded-lg [&_input[type='file']]:file:border-0 [&_input[type='file']]:file:bg-blue-600 [&_input[type='file']]:file:px-3.5 [&_input[type='file']]:file:py-2 [&_input[type='file']]:file:text-xs [&_input[type='file']]:file:font-semibold [&_input[type='file']]:file:text-white hover:[&_input[type='file']]:file:bg-blue-700">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div>
-        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-          Category
-        </label>
+      <div class="relative" data-category-field>
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <label for="{{ form.category.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Category
+          </label>
+          <button
+            type="button"
+            id="openQuickCategoryModalBtn"
+            class="inline-flex items-center gap-1 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 dark:text-blue-400 px-2.5 py-1 text-xs font-semibold transition cursor-pointer"
+          >
+            + New
+          </button>
+        </div>
         {{ form.category }}
         {% if form.category.errors %}
           <p class="text-xs text-red-500 mt-1">{{ form.category.errors|join:", " }}</p>
@@ -63,7 +73,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        <label for="{{ form.product_name.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
           Product Name
         </label>
         {{ form.product_name }}
@@ -73,7 +83,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        <label for="{{ form.unit_price.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
           Unit Price
         </label>
         {{ form.unit_price }}
@@ -83,7 +93,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        <label for="{{ form.images.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
           Product Images (Max 5)
         </label>
         <div class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3.5">
@@ -98,7 +108,7 @@
       </div>
 
       <div class="md:col-span-2">
-        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+        <label for="{{ form.product_description.id_for_label }}" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
           Product Description
         </label>
         {{ form.product_description }}
@@ -126,12 +136,12 @@
     </div>
   </div>
 
-  <div class="bg-white rounded-lg shadow p-6">
+  <div class="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-6">
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-base font-semibold">Product Properties</h2>
+      <h2 class="text-base font-semibold text-slate-900 dark:text-white">Product Properties</h2>
       <button type="button"
               onclick="addPropertyRow()"
-              class="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
+              class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer">
         + Add Property
       </button>
     </div>
@@ -141,11 +151,11 @@
         {% for prop in existing_properties %}
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 property-row items-center">
             <input type="text" name="property_name" value="{{ prop.property_name }}" placeholder="Property (e.g. Color)"
-                   class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+                   class="md:col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm text-slate-900 dark:text-white" />
             <input type="text" name="property_value" value="{{ prop.property_value }}" placeholder="Value (e.g. Black)"
-                   class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+                   class="md:col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm text-slate-900 dark:text-white" />
             <button type="button" onclick="removePropertyRow(this)"
-                    class="md:col-span-2 rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700">
+                    class="md:col-span-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer">
               Remove
             </button>
           </div>
@@ -153,11 +163,11 @@
       {% else %}
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 property-row items-center">
           <input type="text" name="property_name" placeholder="Property (e.g. Color)"
-                 class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+                 class="md:col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm text-slate-900 dark:text-white" />
           <input type="text" name="property_value" placeholder="Value (e.g. Black)"
-                 class="md:col-span-5 rounded border border-gray-300 px-3 py-2 text-sm" />
+                 class="md:col-span-5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-sm text-slate-900 dark:text-white" />
           <button type="button" onclick="removePropertyRow(this)"
-                  class="md:col-span-2 rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700">
+                  class="md:col-span-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 cursor-pointer">
             Remove
           </button>
         </div>
@@ -166,7 +176,7 @@
 
     <div class="mt-6 flex justify-end">
       <button type="submit"
-              class="rounded bg-green-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-green-700">
+              class="rounded-lg bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 cursor-pointer">
         {% if is_edit %}Update Product{% else %}Save Product{% endif %}
       </button>
     </div>

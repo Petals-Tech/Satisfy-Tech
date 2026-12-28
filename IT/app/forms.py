@@ -55,12 +55,20 @@ class ProductForm(forms.ModelForm):
             "unit_price",
         ]
         widgets = {
+            "category": forms.Select(
+                attrs={
+                    "id": "id_category",
+                    "data-tomselect": "category",
+                }
+            ),
             "product_description": forms.Textarea(attrs={"rows": 3}),
         }
 
     def clean_images(self):
         files = self.cleaned_data.get("images") or []
-        existing_count = self.instance.images.count() if (self.instance and self.instance.pk) else 0
+        existing_count = (
+            self.instance.images.count() if (self.instance and self.instance.pk) else 0
+        )
         total = existing_count + len(files)
         if total > ProductImage.MAX_IMAGES_PER_PRODUCT:
             raise ValidationError(

@@ -37,7 +37,7 @@ def _extract_properties_from_post(request) -> list[tuple[str, str]]:
     return list(zip(names, values))
 
 
-@login_required(login_url='login')
+@login_required(login_url="login")
 def product_create_or_edit(request, pk=None):
     product = get_object_or_404(Product, pk=pk) if pk else None
     is_edit = product is not None
@@ -60,12 +60,15 @@ def product_create_or_edit(request, pk=None):
                     image_files=form.cleaned_data.get("images") or [],
                 )
                 if is_edit:
-                    success_message = f"Product {saved_product.product_id} updated successfully."
+                    success_message = (
+                        f"Product {saved_product.product_id} updated successfully."
+                    )
                     product = saved_product
                     form = ProductForm(instance=product)
                 else:
-                    success_message = f"Product {saved_product.product_id} created successfully."
-                    # Reset to a blank create form
+                    success_message = (
+                        f"Product {saved_product.product_id} created successfully."
+                    )
                     product = None
                     is_edit = False
                     form = ProductForm()
@@ -82,8 +85,12 @@ def product_create_or_edit(request, pk=None):
         "product": product,
         "is_edit": is_edit,
         "reset_properties": reset_properties,
-        "existing_properties": [] if reset_properties else (product.properties.all() if product else []),
-        "existing_images": [] if reset_properties else (product.images.all() if product else []),
+        "existing_properties": (
+            [] if reset_properties else (product.properties.all() if product else [])
+        ),
+        "existing_images": (
+            [] if reset_properties else (product.images.all() if product else [])
+        ),
         "success_message": success_message,
         "error_message": error_message,
     }
@@ -759,6 +766,7 @@ def category_create(request):
     success_message = None
     error_message = None
     open_modal = False
+    is_quick_create = request.headers.get("X-Quick-Category") == "1"
 
     if request.method == "POST":
         form = ProductCategoryForm(request.POST)
@@ -766,9 +774,28 @@ def category_create(request):
             c = form.save(commit=False)
             c.created_by = request.user
             c.save()
+
+            if is_quick_create:
+                return JsonResponse(
+                    {
+                        "id": c.pk,
+                        "name": c.category,
+                        "message": f"Category '{c.category}' created.",
+                    },
+                    status=201,
+                )
+
             success_message = f"Category '{c.category}' created."
             form = ProductCategoryForm()
         else:
+            if is_quick_create:
+                return JsonResponse(
+                    {
+                        "errors": form.errors,
+                        "message": "Please check the category details.",
+                    },
+                    status=400,
+                )
             error_message = "Please check the category details."
             open_modal = True
     else:
@@ -785,7 +812,6 @@ def category_create(request):
     if request.headers.get("HX-Request"):
         return render(request, "partials/simple_master_partial.html", context)
     return render(request, "pages/simple_master_form.html", context)
-
 
 @login_required(login_url="login")
 @require_POST

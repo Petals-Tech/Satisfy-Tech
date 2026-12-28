@@ -1,13 +1,30 @@
 {% extends "pages/base.html" %}
 {% block title %}{% if is_edit %}Edit Product{% else %}Create Product{% endif %}{% endblock %}
 
+{% block extra_head %}
+  <style>
+    /* Safety net so the native category select never reappears after HTMX swaps */
+    [data-category-field] > select[name="category"],
+    #product-form-wrapper select[name="category"].hidden,
+    #product-form-wrapper select[name="category"][hidden] {
+      display: none !important;
+      visibility: hidden !important;
+      position: absolute !important;
+      width: 0 !important;
+      height: 0 !important;
+      overflow: hidden !important;
+      pointer-events: none !important;
+    }
+  </style>
+{% endblock %}
+
 {% block content %}
 <div id="product-form-top" class="flex items-center justify-between mb-6">
-  <h1 class="text-2xl font-bold">
+  <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
     {% if is_edit %}Edit Product ({{ product.product_id }}){% else %}Create Product{% endif %}
   </h1>
   <a href="{% url 'inventory:product_list' %}"
-     class="inline-block rounded bg-gray-200 px-4 py-2 text-xs font-medium uppercase text-gray-800 hover:bg-gray-300">
+     class="inline-block rounded-lg bg-gray-200 px-4 py-2 text-xs font-semibold uppercase text-gray-800 hover:bg-gray-300">
     Back to Products
   </a>
 </div>
@@ -15,10 +32,229 @@
 <div id="product-form-wrapper">
   {% include "partials/product_form_partial.html" %}
 </div>
+
+<!-- Quick Add Product Category Modal -->
+<div
+  id="quickCategoryModal"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+  aria-hidden="true"
+>
+  <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl p-6">
+    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-base font-bold text-slate-900 dark:text-white">Add Product Category</h2>
+      <button
+        type="button"
+        data-close-quick-category
+        class="rounded-lg px-2 py-1 text-sm font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form id="quickCategoryForm" method="post" action="{% url 'inventory:category_create' %}" class="space-y-4">
+      {% csrf_token %}
+      <div id="quickCategoryError" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+
+      <div>
+        <label for="quickCategoryName" class="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+          Category
+        </label>
+        <input
+          type="text"
+          id="quickCategoryName"
+          name="category"
+          required
+          placeholder="e.g. Laptop Chargers"
+          class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none"
+        />
+      </div>
+
+      <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+        <input
+          type="checkbox"
+          id="quickCategoryActive"
+          name="is_active"
+          checked
+          class="h-4 w-4 rounded border-slate-600 text-blue-600 focus:ring-blue-500"
+        />
+        <span>Is active</span>
+      </label>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button
+          type="button"
+          data-close-quick-category
+          class="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-800 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          class="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+        >
+          Save Category
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+  function hideNativeSelect(select) {
+    if (!select) return;
+    select.hidden = true;
+    select.setAttribute("aria-hidden", "true");
+    select.classList.add("hidden");
+    select.style.setProperty("display", "none", "important");
+    select.style.setProperty("visibility", "hidden", "important");
+    select.style.setProperty("position", "absolute", "important");
+    select.style.setProperty("width", "0", "important");
+    select.style.setProperty("height", "0", "important");
+    select.style.setProperty("overflow", "hidden", "important");
+    select.style.setProperty("pointer-events", "none", "important");
+  }
+
+  function mountCategoryCombobox(root = document) {
+    const select =
+      root.querySelector('#product-form-wrapper select[name="category"]') ||
+      root.querySelector('select[name="category"]');
+    if (!select) return;
+
+    const field = select.closest("[data-category-field]") || select.parentElement;
+    field.querySelectorAll("[data-category-combobox]").forEach((el) => el.remove());
+
+    hideNativeSelect(select);
+
+    const box = document.createElement("div");
+    box.setAttribute("data-category-combobox", "");
+    box.className = "relative w-full";
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.placeholder = "Type to search category...";
+    input.className =
+      "w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3.5 py-2.5 pr-9 text-sm text-slate-900 dark:text-white focus:border-blue-500 focus:outline-none";
+
+    const chevron = document.createElement("span");
+    chevron.setAttribute("aria-hidden", "true");
+    chevron.className =
+      "pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400";
+    chevron.textContent = "▾";
+
+    const menu = document.createElement("div");
+    menu.className =
+      "hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1";
+
+    const getOptions = () =>
+      Array.from(select.options)
+        .filter((o) => o.value !== "")
+        .map((o) => ({ value: o.value, text: o.textContent.trim() }));
+
+    const syncFromSelect = () => {
+      const selected = select.options[select.selectedIndex];
+      input.value = selected && selected.value !== "" ? selected.textContent.trim() : "";
+    };
+
+    const renderMenu = (filterText = "") => {
+      const q = filterText.trim().toLowerCase();
+      const matches = getOptions().filter((o) => o.text.toLowerCase().includes(q));
+      menu.innerHTML = "";
+
+      if (!matches.length) {
+        const empty = document.createElement("div");
+        empty.className = "px-3.5 py-2 text-sm text-slate-400";
+        empty.textContent = "No matching category";
+        menu.appendChild(empty);
+        return;
+      }
+
+      matches.forEach((opt) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.textContent = opt.text;
+        const isSelected = opt.value === select.value;
+        item.className =
+          "block w-full text-left px-3.5 py-2 text-sm transition-colors cursor-pointer " +
+          (isSelected
+            ? "bg-blue-600/15 text-blue-600 dark:text-blue-300 font-semibold"
+            : "text-slate-800 dark:text-slate-100 hover:bg-blue-600/15 hover:text-blue-600 dark:hover:text-blue-300");
+
+        item.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          select.value = opt.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          input.value = opt.text;
+          menu.classList.add("hidden");
+        });
+        menu.appendChild(item);
+      });
+    };
+
+    input.addEventListener("focus", () => {
+      renderMenu("");
+      menu.classList.remove("hidden");
+    });
+
+    input.addEventListener("input", () => {
+      renderMenu(input.value);
+      menu.classList.remove("hidden");
+    });
+
+    input.addEventListener("blur", () => {
+      setTimeout(() => {
+        menu.classList.add("hidden");
+        syncFromSelect();
+      }, 120);
+    });
+
+    select.addEventListener("category:added", (e) => {
+      const { id, name } = e.detail;
+      let opt = Array.from(select.options).find((o) => o.value === String(id));
+      if (!opt) {
+        opt = new Option(name, String(id), true, true);
+        select.add(opt);
+      }
+      select.value = String(id);
+      syncFromSelect();
+    });
+
+    syncFromSelect();
+    box.appendChild(input);
+    box.appendChild(chevron);
+    box.appendChild(menu);
+    select.insertAdjacentElement("afterend", box);
+
+    requestAnimationFrame(() => hideNativeSelect(select));
+  }
+
+  function openQuickCategoryModal() {
+    const modal = document.getElementById("quickCategoryModal");
+    const errBox = document.getElementById("quickCategoryError");
+    const nameInput = document.getElementById("quickCategoryName");
+    if (errBox) {
+      errBox.textContent = "";
+      errBox.classList.add("hidden");
+    }
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      modal.setAttribute("aria-hidden", "false");
+    }
+    nameInput?.focus();
+  }
+
+  function closeQuickCategoryModal() {
+    const modal = document.getElementById("quickCategoryModal");
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      modal.setAttribute("aria-hidden", "true");
+    }
+  }
+
   function addPropertyRow() {
     const container = document.getElementById("property-rows");
     if (!container) return;
@@ -66,18 +302,80 @@
   }
 
   document.addEventListener("click", function (e) {
-    const btn = e.target.closest("[data-dismiss-alert]");
-    if (btn) {
-      dismissAlert(btn.closest("[data-auto-dismiss-alert]"));
+    if (e.target.closest("#openQuickCategoryModalBtn")) {
+      openQuickCategoryModal();
+      return;
+    }
+    if (
+      e.target.closest("[data-close-quick-category]") ||
+      e.target.id === "quickCategoryModal"
+    ) {
+      closeQuickCategoryModal();
+      return;
+    }
+    const dismissBtn = e.target.closest("[data-dismiss-alert]");
+    if (dismissBtn) {
+      dismissAlert(dismissBtn.closest("[data-auto-dismiss-alert]"));
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeQuickCategoryModal();
+  });
+
+  document.addEventListener("submit", async function (e) {
+    const form = e.target;
+    if (!form || form.id !== "quickCategoryForm") return;
+    e.preventDefault();
+
+    const errBox = document.getElementById("quickCategoryError");
+    const formData = new FormData(form);
+
+    try {
+      const resp = await fetch(form.action, {
+        method: "POST",
+        body: formData,
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          "X-Quick-Category": "1",
+        },
+      });
+      const data = await resp.json();
+
+      if (!resp.ok) {
+        const msgs = data.errors
+          ? Object.values(data.errors).flat().join(" ")
+          : data.message || "Could not save category.";
+        if (errBox) {
+          errBox.textContent = msgs;
+          errBox.classList.remove("hidden");
+        }
+        return;
+      }
+
+      const select = document.querySelector('#product-form-wrapper select[name="category"]') ||
+        document.querySelector('select[name="category"]');
+      select?.dispatchEvent(new CustomEvent("category:added", { detail: data }));
+
+      form.reset();
+      document.getElementById("quickCategoryActive").checked = true;
+      closeQuickCategoryModal();
+    } catch (err) {
+      if (errBox) {
+        errBox.textContent = "Network error while creating category.";
+        errBox.classList.remove("hidden");
+      }
     }
   });
 
   document.addEventListener("DOMContentLoaded", function () {
+    mountCategoryCombobox(document);
     initProductFormAlerts(document);
   });
 
   document.body.addEventListener("htmx:afterSwap", function (evt) {
     if (evt.target && evt.target.id === "product-form-wrapper") {
+      mountCategoryCombobox(evt.target);
       initProductFormAlerts(evt.target);
       scrollProductFormToTop();
     }

@@ -11,53 +11,73 @@
     <p class="text-slate-500 dark:text-slate-400 max-w-xl mx-auto text-sm mt-2">Browse laptops, printers, replacement screens, keyboards, chargers, RAM, hard drives, flash drives, bags, and USB cables with real-time stock quantities.</p>
   </div>
 
-  <!-- Search Bar & Category Dropdown Controls -->
-  <div class="bg-white dark:bg-darkCard p-5 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 mb-8">
-    <form method="get" action="{% url 'inventory:product_list_u' %}" class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-      <div class="flex flex-col sm:flex-row gap-3 flex-1">
-        <div class="relative w-full md:w-96">
-          <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-          <input
-            type="text"
-            id="product-search"
-            name="q"
-            value="{{ q }}"
-            placeholder="Search laptops, RAM, screens, chargers, cables..."
-            class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-techBlue-500"
-          />
+  <!-- Search Bar & Searchable Category Combobox -->
+  <div class="bg-white dark:bg-darkCard p-4 sm:p-5 rounded-2xl shadow-md border border-slate-100 dark:border-slate-800 mb-8 relative z-20">
+    <form
+      id="storefront-filter-form"
+      method="get"
+      action="{% url 'inventory:product_list_u' %}"
+      class="flex flex-col gap-3"
+    >
+      <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div class="flex flex-col sm:flex-row gap-3 flex-1 min-w-0">
+          <!-- Mobile-friendly search input + submit -->
+          <div class="flex items-stretch gap-2 w-full md:w-96">
+            <div class="relative flex-1 min-w-0">
+              <i class="fas fa-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                type="search"
+                id="product-search"
+                name="q"
+                value="{{ q }}"
+                enterkeyhint="search"
+                autocomplete="off"
+                placeholder="Search laptops, RAM, screens, chargers..."
+                class="w-full pl-10 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-techBlue-500"
+              />
+            </div>
+            <button
+              type="submit"
+              class="shrink-0 px-4 py-2.5 rounded-xl bg-techBlue-600 hover:bg-techBlue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Search
+            </button>
+          </div>
+
+          <!-- Searchable category combobox backed by native <select> -->
+          <div class="w-full sm:w-64 min-w-0" data-category-filter-field>
+            <select
+              id="product-category"
+              name="category"
+              class="hidden"
+            >
+              <option value="">All Categories</option>
+              {% for cat in categories %}
+                <option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:'s' %}selected{% endif %}>
+                  {{ cat.category }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          {% if q or selected_category %}
+            <a
+              href="{% url 'inventory:product_list_u' %}"
+              class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+            >
+              Reset
+            </a>
+          {% endif %}
         </div>
 
-        <select
-          id="product-category"
-          name="category"
-          onchange="this.form.submit()"
-          class="w-full sm:w-64 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-techBlue-500 cursor-pointer"
-        >
-          <option value="">All Categories</option>
-          {% for cat in categories %}
-            <option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:'s' %}selected{% endif %}>
-              {{ cat.category }}
-            </option>
-          {% endfor %}
-        </select>
-
-        {% if q or selected_category %}
-          <a
-            href="{% url 'inventory:product_list_u' %}"
-            class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            Reset
-          </a>
-        {% endif %}
-      </div>
-
-      <div class="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
-        {% if page_obj and page_obj.paginator.count > 0 %}
-          Showing <span class="font-bold text-techBlue-600 dark:text-techBlue-400">{{ page_obj.start_index }}–{{ page_obj.end_index }}</span>
-          of <span id="product-count" class="font-bold text-techBlue-600 dark:text-techBlue-400">{{ total_count }}</span> items
-        {% else %}
-          Showing <span id="product-count" class="font-bold text-techBlue-600 dark:text-techBlue-400">0</span> items
-        {% endif %}
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
+          {% if page_obj and page_obj.paginator.count > 0 %}
+            Showing <span class="font-bold text-techBlue-600 dark:text-techBlue-400">{{ page_obj.start_index }}–{{ page_obj.end_index }}</span>
+            of <span id="product-count" class="font-bold text-techBlue-600 dark:text-techBlue-400">{{ total_count }}</span> items
+          {% else %}
+            Showing <span id="product-count" class="font-bold text-techBlue-600 dark:text-techBlue-400">0</span> items
+          {% endif %}
+        </div>
       </div>
     </form>
   </div>
@@ -164,6 +184,140 @@
 
 {% block extra_scripts %}
 <script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("storefront-filter-form");
+    const searchInput = document.getElementById("product-search");
+    const categorySelect = document.getElementById("product-category");
+    const categoryField = document.querySelector("[data-category-filter-field]");
+
+    function submitFilterResetPage() {
+      if (!form) return;
+      const url = new URL(form.action, window.location.origin);
+      const qVal = (searchInput?.value || "").trim();
+      const catVal = (categorySelect?.value || "").trim();
+      if (qVal) url.searchParams.set("q", qVal);
+      if (catVal) url.searchParams.set("category", catVal);
+      window.location.assign(url.toString());
+    }
+
+    function mountCategoryCombobox() {
+      if (!categorySelect || !categoryField) return;
+
+      categoryField.querySelector("[data-category-combobox]")?.remove();
+      categorySelect.classList.add("hidden");
+
+      const box = document.createElement("div");
+      box.setAttribute("data-category-combobox", "");
+      box.className = "relative w-full";
+
+      const input = document.createElement("input");
+      input.type = "text";
+      input.autocomplete = "off";
+      input.placeholder = "All Categories (type to filter)";
+      input.className =
+        "w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 pr-9 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-techBlue-500";
+
+      const chevron = document.createElement("i");
+      chevron.className =
+        "fas fa-chevron-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs";
+
+      const menu = document.createElement("div");
+      menu.className =
+        "hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 max-h-60 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1";
+
+      const getOptions = () =>
+        Array.from(categorySelect.options).map((o) => ({
+          value: o.value,
+          text: o.textContent.trim(),
+        }));
+
+      const syncInputFromSelect = () => {
+        const selected = categorySelect.options[categorySelect.selectedIndex];
+        input.value = selected && selected.value !== "" ? selected.textContent.trim() : "";
+      };
+
+      const renderMenu = (filterText = "") => {
+        const q = filterText.trim().toLowerCase();
+        const options = getOptions();
+        const matches = q
+          ? options.filter((o) => o.value === "" || o.text.toLowerCase().includes(q))
+          : options;
+
+        menu.innerHTML = "";
+        if (!matches.length) {
+          const empty = document.createElement("div");
+          empty.className = "px-3.5 py-2 text-sm text-slate-400";
+          empty.textContent = "No matching category";
+          menu.appendChild(empty);
+          return;
+        }
+
+        matches.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = opt.text;
+          const isSelected = opt.value === categorySelect.value;
+          btn.className =
+            "block w-full text-left px-3.5 py-2 text-sm transition-colors cursor-pointer " +
+            (isSelected
+              ? "bg-techBlue-600/15 text-techBlue-600 dark:text-techBlue-300 font-semibold"
+              : "text-slate-800 dark:text-slate-100 hover:bg-techBlue-600/15 hover:text-techBlue-600 dark:hover:text-techBlue-300");
+
+          btn.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            categorySelect.value = opt.value;
+            input.value = opt.value === "" ? "" : opt.text;
+            menu.classList.add("hidden");
+            submitFilterResetPage();
+          });
+
+          menu.appendChild(btn);
+        });
+      };
+
+      input.addEventListener("focus", () => {
+        renderMenu("");
+        menu.classList.remove("hidden");
+      });
+
+      input.addEventListener("input", () => {
+        renderMenu(input.value);
+        menu.classList.remove("hidden");
+      });
+
+      input.addEventListener("blur", () => {
+        setTimeout(() => {
+          menu.classList.add("hidden");
+          syncInputFromSelect();
+        }, 120);
+      });
+
+      syncInputFromSelect();
+      box.appendChild(input);
+      box.appendChild(chevron);
+      box.appendChild(menu);
+      categoryField.appendChild(box);
+    }
+
+    mountCategoryCombobox();
+
+    // Handle native clear (x) button on type="search" for mobile & desktop
+    searchInput?.addEventListener("search", function () {
+      if (searchInput.value === "") {
+        submitFilterResetPage();
+      }
+    });
+
+    // Debounced auto-search after user stops typing
+    let searchTimer = null;
+    searchInput?.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        submitFilterResetPage();
+      }, 450);
+    });
+  });
+
   function openProductDetailPanel() {
     const drawer = document.getElementById("productDetailDrawer");
     if (drawer) drawer.classList.remove("hidden");
